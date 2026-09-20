@@ -1,0 +1,370 @@
+PASS package.json existe
+PASS vite config existe
+PASS index HTML existe
+PASS manifest existe
+PASS service worker existe
+PASS entry App.tsx
+PASS entry main.tsx
+PASS component DashboardLayout.tsx
+PASS component Logo.tsx
+PASS component ErrorBoundary.tsx
+PASS page LoginPage.tsx
+PASS page DashboardPage.tsx
+PASS page DiariasPage.tsx
+PASS page CorrecoesPage.tsx
+PASS page AuditoriaPage.tsx
+PASS page UsuariosPage.tsx
+PASS page OperationsPage.tsx
+PASS page NotFound.tsx
+PASS context AuthContext.tsx
+PASS context DiariasContext.tsx
+PASS context OperationsContext.tsx
+PASS context ThemeContext.tsx
+PASS import local resolve client/src/App.tsx -> @/components/ui/sonner
+PASS import local resolve client/src/App.tsx -> @/components/ui/tooltip
+PASS import local resolve client/src/App.tsx -> @/components/ErrorBoundary
+PASS import local resolve client/src/App.tsx -> @/contexts/ThemeContext
+PASS import local resolve client/src/App.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/App.tsx -> @/contexts/DiariasContext
+PASS import local resolve client/src/App.tsx -> @/components/DashboardLayout
+PASS import local resolve client/src/App.tsx -> @/pages/LoginPage
+PASS import local resolve client/src/App.tsx -> @/pages/DashboardPage
+PASS import local resolve client/src/App.tsx -> @/pages/DiariasPage
+PASS import local resolve client/src/App.tsx -> @/pages/CorrecoesPage
+PASS import local resolve client/src/App.tsx -> @/pages/AuditoriaPage
+PASS import local resolve client/src/App.tsx -> @/pages/UsuariosPage
+PASS import local resolve client/src/App.tsx -> @/pages/NotFound
+PASS import local resolve client/src/App.tsx -> @/pages/OperationsPage
+PASS import local resolve client/src/App.tsx -> @/contexts/OperationsContext
+PASS import local resolve client/src/App.tsx -> @/types
+PASS import local resolve client/src/components/DashboardLayout.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/components/DashboardLayout.tsx -> @/types
+PASS import local resolve client/src/components/DashboardLayout.tsx -> @/contexts/ThemeContext
+PASS import local resolve client/src/components/DashboardLayout.tsx -> @/components/Logo
+PASS import local resolve client/src/components/ErrorBoundary.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ManusDialog.tsx -> @/components/ui/button
+PASS import local resolve client/src/components/ManusDialog.tsx -> @/components/ui/dialog
+PASS import local resolve client/src/components/Map.tsx -> @/hooks/usePersistFn
+PASS import local resolve client/src/components/Map.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/accordion.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/alert-dialog.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/alert-dialog.tsx -> @/components/ui/button
+PASS import local resolve client/src/components/ui/alert.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/avatar.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/badge.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/breadcrumb.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/button-group.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/button-group.tsx -> @/components/ui/separator
+PASS import local resolve client/src/components/ui/button.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/calendar.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/calendar.tsx -> @/components/ui/button
+PASS import local resolve client/src/components/ui/card.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/carousel.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/carousel.tsx -> @/components/ui/button
+PASS import local resolve client/src/components/ui/chart.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/checkbox.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/command.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/command.tsx -> @/components/ui/dialog
+PASS import local resolve client/src/components/ui/context-menu.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/dialog.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/drawer.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/dropdown-menu.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/empty.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/field.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/field.tsx -> @/components/ui/label
+PASS import local resolve client/src/components/ui/field.tsx -> @/components/ui/separator
+PASS import local resolve client/src/components/ui/form.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/form.tsx -> @/components/ui/label
+PASS import local resolve client/src/components/ui/hover-card.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/input-group.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/input-group.tsx -> @/components/ui/button
+PASS import local resolve client/src/components/ui/input-group.tsx -> @/components/ui/input
+PASS import local resolve client/src/components/ui/input-group.tsx -> @/components/ui/textarea
+PASS import local resolve client/src/components/ui/input-otp.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/input.tsx -> @/components/ui/dialog
+PASS import local resolve client/src/components/ui/input.tsx -> @/hooks/useComposition
+PASS import local resolve client/src/components/ui/input.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/item.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/item.tsx -> @/components/ui/separator
+PASS import local resolve client/src/components/ui/kbd.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/label.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/menubar.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/navigation-menu.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/pagination.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/pagination.tsx -> @/components/ui/button
+PASS import local resolve client/src/components/ui/popover.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/progress.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/radio-group.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/resizable.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/scroll-area.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/select.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/separator.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/sheet.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/components/ui/button
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/components/ui/input
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/components/ui/separator
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/components/ui/sheet
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/components/ui/skeleton
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/components/ui/tooltip
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/hooks/useMobile
+PASS import local resolve client/src/components/ui/sidebar.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/skeleton.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/slider.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/spinner.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/switch.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/table.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/tabs.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/textarea.tsx -> @/components/ui/dialog
+PASS import local resolve client/src/components/ui/textarea.tsx -> @/hooks/useComposition
+PASS import local resolve client/src/components/ui/textarea.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/toggle-group.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/toggle-group.tsx -> @/components/ui/toggle
+PASS import local resolve client/src/components/ui/toggle.tsx -> @/lib/utils
+PASS import local resolve client/src/components/ui/tooltip.tsx -> @/lib/utils
+PASS import local resolve client/src/contexts/AuthContext.tsx -> @/types
+PASS import local resolve client/src/contexts/DiariasContext.tsx -> @/types
+PASS import local resolve client/src/contexts/DiariasContext.tsx -> ./AuthContext
+PASS import local resolve client/src/contexts/OperationsContext.tsx -> @/types
+PASS import local resolve client/src/contexts/OperationsContext.tsx -> ./AuthContext
+PASS import local resolve client/src/hooks/useComposition.ts -> ./usePersistFn
+PASS import local resolve client/src/main.tsx -> ./App
+PASS import local resolve client/src/pages/AuditoriaPage.tsx -> @/types
+PASS import local resolve client/src/pages/AuditoriaPage.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/pages/CorrecoesPage.tsx -> @/contexts/DiariasContext
+PASS import local resolve client/src/pages/CorrecoesPage.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/pages/CorrecoesPage.tsx -> @/types
+PASS import local resolve client/src/pages/DashboardPage.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/pages/DashboardPage.tsx -> @/contexts/DiariasContext
+PASS import local resolve client/src/pages/DashboardPage.tsx -> @/contexts/OperationsContext
+PASS import local resolve client/src/pages/DiariasPage.tsx -> @/contexts/DiariasContext
+PASS import local resolve client/src/pages/DiariasPage.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/pages/DiariasPage.tsx -> @/types
+PASS import local resolve client/src/pages/Home.tsx -> @/components/ui/button
+PASS import local resolve client/src/pages/LoginPage.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/pages/LoginPage.tsx -> @/contexts/ThemeContext
+PASS import local resolve client/src/pages/LoginPage.tsx -> @/components/Logo
+PASS import local resolve client/src/pages/LoginPage.tsx -> @/types
+PASS import local resolve client/src/pages/NotFound.tsx -> @/components/ui/button
+PASS import local resolve client/src/pages/NotFound.tsx -> @/components/ui/card
+PASS import local resolve client/src/pages/OperationsPage.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/pages/OperationsPage.tsx -> @/contexts/DiariasContext
+PASS import local resolve client/src/pages/OperationsPage.tsx -> @/contexts/OperationsContext
+PASS import local resolve client/src/pages/OperationsPage.tsx -> @/types
+PASS import local resolve client/src/pages/UsuariosPage.tsx -> @/contexts/AuthContext
+PASS import local resolve client/src/pages/UsuariosPage.tsx -> @/types
+PASS permission module dashboard
+PASS permission module central
+PASS permission module gate
+PASS permission module today
+PASS permission module planning
+PASS permission module calendar
+PASS permission module workers
+PASS permission module diaries
+PASS permission module overtime
+PASS permission module corrections
+PASS permission module closing
+PASS permission module payments
+PASS permission module reports
+PASS permission module tv
+PASS permission module audit
+PASS permission module users
+PASS permission module settings
+PASS role admin
+PASS role gerente
+PASS role financeiro
+PASS role porteiro
+PASS only default admin credential
+PASS admin all granular
+PASS role-based default permissions
+PASS permission expansion legacy
+PASS module action implies view
+PASS permission ref declared dashboard:view
+PASS permission ref declared central:view
+PASS permission ref declared gate:view
+PASS permission ref declared today:view
+PASS permission ref declared planning:view
+PASS permission ref declared calendar:view
+PASS permission ref declared workers:view
+PASS permission ref declared diaries:view
+PASS permission ref declared overtime:view
+PASS permission ref declared corrections:view
+PASS permission ref declared closing:view
+PASS permission ref declared payments:view
+PASS permission ref declared reports:view
+PASS permission ref declared reports:view
+PASS permission ref declared audit:view
+PASS permission ref declared users:view
+PASS permission ref declared settings:view
+PASS permission ref declared users:create
+PASS permission ref declared users:edit
+PASS permission ref declared users:delete
+PASS permission ref declared diaries:create
+PASS permission ref declared gate:create
+PASS permission ref declared gate:create
+PASS permission ref declared payments:create
+PASS permission ref declared payments:create
+PASS permission ref declared payments:approve
+PASS permission ref declared payments:view
+PASS permission ref declared payments:delete
+PASS route /
+PASS route /login
+PASS route /diarias
+PASS route /correcoes
+PASS route /auditoria
+PASS route /usuarios
+PASS route /central
+PASS route /gate
+PASS route /today
+PASS route /planned
+PASS route /calendar
+PASS route /workers
+PASS route /overtime
+PASS route /closing
+PASS route /payments
+PASS route /reports
+PASS route /tv
+PASS route /settings
+PASS route /diarias guards diaries:view
+PASS route /correcoes guards corrections:view
+PASS route /auditoria guards audit:view
+PASS route /usuarios guards users:view
+PASS route /central guards central:view
+PASS route /gate guards gate:view
+PASS route /today guards today:view
+PASS route /planned guards planning:view
+PASS route /calendar guards calendar:view
+PASS route /workers guards workers:view
+PASS route /overtime guards overtime:view
+PASS route /closing guards closing:view
+PASS route /payments guards payments:view
+PASS route /reports guards reports:view
+PASS route /tv guards reports:view
+PASS route /settings guards settings:view
+PASS auth getStoredUsers
+PASS auth saveStoredUsers
+PASS auth addUser
+PASS auth updateUser
+PASS auth toggleUser
+PASS auth login
+PASS auth logout
+PASS unknown login blocked
+PASS wrong password blocked
+PASS inactive user blocked
+PASS gmail validation
+PASS new user persisted via state + effect
+PASS self-admin protection
+PASS old user cleanup marker
+PASS user UI Aplicar padrão do cargo
+PASS user UI Liberar tudo
+PASS user UI Bloquear tudo
+PASS user UI DEFAULT_ROLE_PERMISSIONS[role]
+PASS user UI type="email"
+PASS user UI minLength={6}
+PASS quick login does not auto-fill password
+PASS no legacy quick-login helper
+PASS worker method addWorker
+PASS worker method registerWorkerFromGate
+PASS worker method updateWorker
+PASS worker method toggleWorker
+PASS worker field name
+PASS worker field cpf
+PASS worker field phone
+PASS worker field area
+PASS worker field sector
+PASS worker field job
+PASS worker field daily
+PASS worker field overtimeHourly
+PASS worker field pix
+PASS worker create guarded
+PASS gate worker create guarded
+PASS worker edit guarded
+PASS duplicate CPF blocked
+PASS CPF normalized
+PASS worker code generated
+PASS gate registration returns worker
+PASS gate flow asks to start
+PASS Gate form has PIX
+PASS daily method addRecord
+PASS daily method confirmRecord
+PASS daily method updateCorrection
+PASS daily method deleteRecord
+PASS daily method startDaily
+PASS daily method registerExit
+PASS daily create guard
+PASS daily approve guard
+PASS daily correction guard
+PASS daily delete guard
+PASS start daily gate guard
+PASS exit gate edit guard
+PASS open daily duplicate guard
+PASS same-day finished duplicate guard
+PASS entryAt stored
+PASS exitAt stored
+PASS presence inside/out
+PASS overtime calculated on exit
+PASS total recalculated after exit
+PASS zero-value blocked
+PASS NaN guarded
+PASS unique daily id
+PASS Portaria UI Controle de entrada e saída
+PASS Portaria UI INICIAR DIÁRIA
+PASS Portaria UI FINALIZAR DIÁRIA
+PASS Portaria UI Novo trabalhador
+PASS Portaria UI Pessoa cadastrada
+PASS Portaria search w.name
+PASS Portaria search w.cpf
+PASS Portaria search w.phone
+PASS Portaria search w.code
+PASS Portaria search w.job
+PASS planning create
+PASS planning edit
+PASS holiday create
+PASS holiday delete
+PASS settings edit
+PASS settings field shiftStart
+PASS settings field shiftEnd
+PASS settings field overtimeStart
+PASS settings field overtimeHourly
+PASS settings field weekendMultiplier
+PASS settings field holidayMultiplier
+PASS payment method addPayment
+PASS payment method markPaymentPaid
+PASS payment method cancelPayment
+PASS payment create permission
+PASS payment approve permission
+PASS payment delete permission
+PASS payment positive amount
+PASS payment duplicate record protection
+PASS paid only pending
+PASS payment proof field
+PASS payment method Pix
+PASS CSV report export
+PASS TV privacy text
+PASS audit page route
+PASS theme switching
+PASS sidebar isolated scroll wrapper
+PASS sidebar custom scrollbar CSS
+PASS sidebar custom scrollbar rendered
+PASS sidebar drag
+PASS menu permission today correct
+PASS menu permission calendar correct
+PASS menu permission closing correct
+PASS worker PIX required in form
+PASS payment blocked without PIX
+PASS closing excludes linked payments
+PASS edit CPF duplicate protected
+PASS no sidebar scroll settings button
+PASS math 100+20
+PASS math strings
+PASS math undefined+120
+PASS duplicate same date/shift
+PASS different shift allowed
+PASS different date allowed
+PASS payment duplicate simulation
+PASS cancelled payment reusable
+
+CHECKING ZIP...
+No errors detected in compressed data of /mnt/data/WC_Diarias_V9.16.10_PERFIS_POR_CARGO.zip.
+
+
+FINAL: 364 PASS / 0 FAIL
