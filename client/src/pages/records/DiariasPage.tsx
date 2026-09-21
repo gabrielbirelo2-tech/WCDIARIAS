@@ -1,6 +1,8 @@
 import React, { useState, useId } from "react";
 import { useDiarias } from "@/contexts/operations/DiariasContext";
 import { useAuth } from "@/contexts/auth/AuthContext";
+import { useOperations } from "@/contexts/operations/OperationsContext";
+import { toLocalISODate } from "@/lib/utils";
 import { DailyRecord } from "@/types";
 import {
   Plus,
@@ -23,6 +25,9 @@ import { toast } from "sonner";
 export const DiariasPage: React.FC = () => {
   const { records, addRecord, confirmRecord, deleteRecord } = useDiarias();
   const { canConfirmDaily, canDeleteDaily, can, role } = useAuth();
+  const { settings } = useOperations();
+  const defaultBase = toFixedInput(settings.defaultDaily);
+  const defaultExtra = toFixedInput(20);
 
   // Estados de Filtro
   const [searchTerm, setSearchTerm] = useState("");
@@ -38,17 +43,17 @@ export const DiariasPage: React.FC = () => {
   const [formData, setFormData] = useState({
     collaboratorName: "",
     collaboratorDoc: "",
-    date: new Date().toISOString().split("T")[0],
+    date: toLocalISODate(),
     shift: "diurno" as "diurno" | "noturno" | "integral",
     sector: "Logística",
-    dailyBaseSecondary: "100.00",
-    dailyExtraSecondary: "20.00",
+    dailyBaseSecondary: defaultBase,
+    dailyExtraSecondary: defaultExtra,
     notes: ""
   });
 
-  // Valores customizados no Modal de Confirmação (para permitir ajuste fino ou aprovação de R$120)
-  const [confirmBase, setConfirmBase] = useState<string>("100.00");
-  const [confirmExtra, setConfirmExtra] = useState<string>("20.00");
+  // Valores customizados no Modal de Confirmação (para permitir ajuste fino ou aprovação)
+  const [confirmBase, setConfirmBase] = useState<string>(defaultBase);
+  const [confirmExtra, setConfirmExtra] = useState<string>(defaultExtra);
 
   // Geração de IDs únicos com useId para conformidade estrita (0 IDs duplicados)
   const baseId = useId();
@@ -68,6 +73,11 @@ export const DiariasPage: React.FC = () => {
 
   // Setores disponíveis
   const sectors = ["Logística", "Atendimento", "Segurança Patrimonial", "Almoxarifado", "Transporte", "Limpeza & Conservação"];
+
+  // Formata número para o input ("100.00") respeitando a configuração de diária padrão
+  function toFixedInput(n: number) {
+    return Number(n || 0).toFixed(2);
+  }
 
   // Filtros aplicados
   const filteredRecords = records.filter((r) => {
@@ -116,11 +126,11 @@ export const DiariasPage: React.FC = () => {
       setFormData({
         collaboratorName: "",
         collaboratorDoc: "",
-        date: new Date().toISOString().split("T")[0],
+        date: toLocalISODate(),
         shift: "diurno",
         sector: "Logística",
-        dailyBaseSecondary: "100.00",
-        dailyExtraSecondary: "20.00",
+        dailyBaseSecondary: defaultBase,
+        dailyExtraSecondary: defaultExtra,
         notes: ""
       });
     } else {
@@ -599,12 +609,12 @@ export const DiariasPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setConfirmBase("100.00");
-                      setConfirmExtra("20.00");
+                      setConfirmBase(defaultBase);
+                      setConfirmExtra(defaultExtra);
                     }}
                     className="w-full py-1.5 px-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-semibold border border-blue-500/20 transition-colors"
                   >
-                    🎯 Aplicar Teste Obrigatório (R$ 100,00 + R$ 20,00 = R$ 120,00)
+                    🎯 Aplicar Valores Padrão (base R$ {Number(defaultBase).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} + extra R$ {Number(defaultExtra).toLocaleString("pt-BR", { minimumFractionDigits: 2 })})
                   </button>
                 </div>
 

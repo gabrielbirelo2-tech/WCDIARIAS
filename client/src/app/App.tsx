@@ -114,12 +114,12 @@ export default function App() {
       <ThemeProvider defaultTheme="light" switchable>
         <TooltipProvider>
           <AuthProvider>
-            <DiariasProvider>
-              <OperationsProvider>
+            <OperationsProvider>
+              <DiariasProvider>
                 <Toaster position="top-right" richColors />
                 <Router />
-              </OperationsProvider>
-            </DiariasProvider>
+              </DiariasProvider>
+            </OperationsProvider>
           </AuthProvider>
         </TooltipProvider>
       </ThemeProvider>

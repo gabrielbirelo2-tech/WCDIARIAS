@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { DailyRecord, getStoredRecords, saveStoredRecords, addAuditLog, User, canAction } from "@/types";
 import { useAuth } from "../auth/AuthContext";
+import { useOperations } from "./OperationsContext";
 
 interface DiariasContextType {
   records: DailyRecord[];
@@ -27,6 +28,7 @@ const DiariasContext = createContext<DiariasContextType | undefined>(undefined);
 
 export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, canConfirmDaily, canEditCorrections, canDeleteDaily } = useAuth();
+  const { settings } = useOperations();
   const [records, setRecords] = useState<DailyRecord[]>(() => getStoredRecords());
 
   useEffect(() => {
@@ -87,7 +89,7 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
     };
 
     const updated = [newRecord, ...records];
-    setRecords(updated);
+    setRecords((prev) => [newRecord, ...prev]);
 
     addAuditLog(
       user,
@@ -167,7 +169,7 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     const newRecords = [...records];
     newRecords[targetIndex] = updatedRecord;
-    setRecords(newRecords);
+    setRecords((prev) => prev.map((r) => (r.id === id ? updatedRecord : r)));
 
     addAuditLog(
       user,
@@ -225,7 +227,7 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     const newRecords = [...records];
     newRecords[targetIndex] = updatedRecord;
-    setRecords(newRecords);
+    setRecords((prev) => prev.map((r) => (r.id === id ? updatedRecord : r)));
 
     addAuditLog(
       user,
@@ -251,7 +253,7 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
 
     const updated = records.filter((r) => r.id !== id);
-    setRecords(updated);
+    setRecords((prev) => prev.filter((r) => r.id !== id));
 
     addAuditLog(user, "Exclusão de Diária", `Registro ${id} de ${target.collaboratorName} removido pelo Administrador.`, "danger");
 
@@ -296,9 +298,10 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
     const exitAt = new Date().toISOString();
     const start = current.entryAt ? new Date(current.entryAt) : null;
     const end = new Date(exitAt);
-    const overtimeStart = current.date ? new Date(`${current.date}T20:00:00`) : null;
+    const overtimeStart = current.date ? new Date(`${current.date}T${settings.overtimeStart}:00`) : null;
     const overtimeMinutes = start && overtimeStart ? Math.max(0, Math.floor((end.getTime() - Math.max(start.getTime(), overtimeStart.getTime())) / 60000)) : 0;
-    const overtimeValue = Number(((overtimeMinutes / 60) * 15).toFixed(2));
+    const overtimeHourly = Number(settings.overtimeHourly) > 0 ? Number(settings.overtimeHourly) : 15;
+    const overtimeValue = Number(((overtimeMinutes / 60) * overtimeHourly).toFixed(2));
     const updated = { ...current, presence: "out" as const, exitAt, overtimeMinutes, overtimeValue, totalValue: Number((current.dailyBaseSecondary + current.dailyExtraSecondary + overtimeValue).toFixed(2)) };
     const next = [...records]; next[idx] = updated; setRecords(next);
     addAuditLog(user, "Saída Registrada", `Saída de ${current.collaboratorName} registrada. Hora extra: ${overtimeMinutes} min.`, "info");

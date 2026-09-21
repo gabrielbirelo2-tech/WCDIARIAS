@@ -40,7 +40,7 @@ const defaults: {workers:Worker[];plans:Plan[];payments:Payment[];holidays:Holid
   workers: [], plans: [], payments: [], holidays: [], favoriteViews: ["gate","closing","payments"],
   settings: {name:"W&C Alimentos",unit:"Unidade Principal",defaultDaily:100,shiftStart:"07:00",shiftEnd:"20:00",overtimeStart:"20:00",overtimeHourly:15,overdueDays:7,weekendMultiplier:1.5,holidayMultiplier:2,overtimeTolerance:0,overtimeRounding:1,overtimeRoundMode:"exact",overtimeAlertMinutes:180,longShiftHours:16,soundEnabled:true,whatsappSignature:"W&C Alimentos"}
 };
-function load(){ if(typeof window === "undefined") return defaults; try { const x=JSON.parse(localStorage.getItem(KEY)||"null"); return x ? {...defaults,...x,settings:{...defaults.settings,...x.settings}} : defaults; } catch { return defaults; } }
+function load(): typeof defaults { if(typeof window === "undefined") return defaults; try { const x=JSON.parse(localStorage.getItem(KEY)||"null"); return x ? {...defaults,...x,settings:{...defaults.settings,...x.settings}} : defaults; } catch { return defaults; } }
 const clean=(s:string)=>s.replace(/\D/g,"");
 export const OperationsProvider:React.FC<{children:ReactNode}> = ({children}) => {
   const {user, can}=useAuth(); const [state,setState]=useState(load);
