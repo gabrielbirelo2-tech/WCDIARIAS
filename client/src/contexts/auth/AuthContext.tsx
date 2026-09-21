@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode, useRef, useCallback } from "react";
 import {
   User, UserRole, PermissionKey, UserCredential, DEFAULT_USERS,
-  DEFAULT_ROLE_PERMISSIONS, ALL_GRANULAR_PERMISSIONS, getEffectivePermissions, getStoredUsers, saveStoredUsers, addAuditLog, hasPermission, expandPermissions, hashPassword, isPasswordHashed
+  DEFAULT_ROLE_PERMISSIONS, ALL_GRANULAR_PERMISSIONS, getEffectivePermissions, getStoredUsers, saveStoredUsers, addAuditLog, hasPermission, expandPermissions, hashPassword, verifyPassword
 } from "@/types";
 import { toast } from "sonner";
 
@@ -20,6 +20,8 @@ interface AuthContextType {
   forgetRememberedUser: () => void;
   /** Logout por inatividade — limpa também o usuário lembrado (PC compartilhado). */
   autoLogout: () => void;
+  /** O próprio usuário logado troca a senha (exige a atual). */
+  changeOwnPassword: (current: string, next: string) => Promise<{ success: boolean; message: string }>;
   can: (permission: PermissionKey) => boolean;
   users: UserCredential[];
   addUser: (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => Promise<{ success: boolean; message: string }>;
@@ -145,12 +147,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const entry = users.find((u) => u.user.username.toLowerCase() === cleanUser);
     if (!entry) return { success: false, message: "Usuário não encontrado no sistema WC Diárias." };
     if (entry.user.active === false) return { success: false, message: "Este usuário está desativado. Procure um administrador." };
-    // Compatibilidade: usuários antigos com senha em texto puro comparam direto;
-    // novos usuários (e migração) comparam hash SHA-256.
-    const provided = isPasswordHashed(entry.pass) ? await hashPassword(cleanPass) : cleanPass;
-    if (entry.pass !== provided) return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
-    // Migração transparente: senha antiga em texto puro vira hash no primeiro login OK.
-    if (!isPasswordHashed(entry.pass)) {
+    // Compatibilidade de formatos: PBKDF2 (atual), SHA-256 legado e texto puro legado.
+    const valid = await verifyPassword(entry.pass, cleanPass);
+    if (!valid) return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
+    // Migração transparente: qualquer formato antigo sobe para PBKDF2 com salt no primeiro login OK.
+    if (!entry.pass.startsWith("pbkdf2$")) {
       const hashed = await hashPassword(cleanPass);
       setUsers((prev) => prev.map((u) => u.user.username.toLowerCase() === cleanUser ? { ...u, pass: hashed } : u));
     }
@@ -235,6 +236,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return { success: true, message: "Usuário atualizado com sucesso." };
   };
 
+  /** O usuário logado troca a própria senha: exige a atual e não requer permissão de admin. */
+  const changeOwnPassword = async (current: string, next: string): Promise<{ success: boolean; message: string }> => {
+    if (!user) return { success: false, message: "Você precisa estar logado para trocar a senha." };
+    const key = user.username.toLowerCase();
+    const entry = users.find((u) => u.user.username.toLowerCase() === key);
+    if (!entry) return { success: false, message: "Usuário não encontrado." };
+    if (!(await verifyPassword(entry.pass, current.trim()))) return { success: false, message: "A senha atual está incorreta." };
+    if (next.trim().length < 6) return { success: false, message: "A nova senha deve ter pelo menos 6 caracteres." };
+    if (next.trim() === current.trim()) return { success: false, message: "A nova senha deve ser diferente da atual." };
+    const hashed = await hashPassword(next.trim());
+    setUsers((prev) => prev.map((u) => u.user.username.toLowerCase() === key ? { ...u, pass: hashed } : u));
+    addAuditLog(user, "Senha Alterada", `${user.name} alterou a própria senha.`, "warning");
+    return { success: true, message: "Senha alterada com sucesso." };
+  };
+
   const toggleUser = (username: string) => {
     if (!can("users:delete") && !can("users")) return { success: false, message: "Você não possui permissão para gerenciar usuários." };
     const key = username.toLowerCase();
@@ -251,7 +267,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const role = user?.role || null;
   const isAuthenticated = !!user;
   const value = useMemo(() => ({
-    user, role, isAuthenticated, rememberedUser, login, logout, forgetRememberedUser, autoLogout, can, users, addUser, updateUser, toggleUser,
+    user, role, isAuthenticated, rememberedUser, login, logout, forgetRememberedUser, autoLogout, changeOwnPassword, can, users, addUser, updateUser, toggleUser,
     canManageUsers: can("users:view") || can("users:create") || can("users:edit") || can("users:delete") || can("users:approve") || can("users:export"), canConfirmDaily: can("diaries:approve"), canEditCorrections: can("corrections:edit"), canDeleteDaily: can("diaries:delete")
   }), [user, role, isAuthenticated, rememberedUser, users, autoLogout]);
 

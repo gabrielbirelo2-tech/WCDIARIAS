@@ -24,6 +24,8 @@ interface ConfirmDialogProps {
   inputPlaceholder?: string;
   inputValue?: string;
   onInputChange?: (value: string) => void;
+  /** Conteúdo extra entre descrição e botões (ex: formulário de troca de senha). */
+  children?: React.ReactNode;
   onConfirm: () => void;
 }
 
@@ -42,6 +44,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   inputPlaceholder,
   inputValue,
   onInputChange,
+  children,
   onConfirm,
 }) => {
   const withInput = typeof inputPlaceholder === "string";
@@ -86,6 +89,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             />
           </div>
         )}
+
+        {children}
 
         <AlertDialogFooter className="gap-3">
           <AlertDialogCancel className="px-4 py-2 rounded-xl text-sm font-medium bg-secondary hover:bg-secondary/80 border-0">

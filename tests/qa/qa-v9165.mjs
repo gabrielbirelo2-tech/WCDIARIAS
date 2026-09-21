@@ -9,7 +9,7 @@ const page=read('client/src/pages/operations/OperationsPage.tsx');
 const users=read('client/src/pages/admin/UsuariosPage.tsx');
 for (const u of ['admin','gerente','financeiro','porteiro']) assert(types.includes(`  ${u}:`),`Perfil ausente: ${u}`);
 assert(auth.includes('if (!entry) return { success: false'), 'Login deve bloquear usuário inexistente');
-assert(auth.includes('if (entry.pass !== provided)'), 'Login deve validar senha');
+assert(auth.includes('Senha incorreta. Verifique suas credenciais'), 'Login deve validar senha');
 assert(diaria.includes('canAction(user, "gate", "create")'), 'Portaria precisa de permissão de iniciar');
 assert(diaria.includes('canAction(user, "gate", "edit")'), 'Portaria precisa de permissão de saída');
 assert(diaria.includes('activeToday'), 'Deve bloquear diária aberta duplicada');

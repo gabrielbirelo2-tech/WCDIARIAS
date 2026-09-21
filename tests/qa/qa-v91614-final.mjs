@@ -19,9 +19,9 @@ ok("backup cobre operations, records, users e logs", types.includes('"wc_diarias
 ok("UI de backup nas Configurações", ops.includes("<BackupCard />") && ops.includes("Exportar backup (JSON)") && ops.includes("Restaurar backup"));
 
 // 2) Hash de senha
-ok("hash SHA-256 nativo", types.includes('crypto.subtle.digest("SHA-256"'));
-ok("usuários novos salvos com hash", auth.includes("const hashed = await hashPassword(data.password);"));
-ok("migração de senha antiga no login", auth.includes("if (!isPasswordHashed(entry.pass))"));
+ok("criptografia nativa (PBKDF2/SHA-256)", types.includes("deriveBits") && types.includes("getRandomValues"));
+ok("usuários novos salvos com hash", auth.includes("await hashPassword(data.password)"));
+ok("migração de senha antiga no login", auth.includes('!entry.pass.startsWith("pbkdf2$")'));
 
 // 3) Auto-logout por inatividade
 ok("auto-logout implementado", auth.includes("const autoLogout") && auth.includes("Logout Automático"));

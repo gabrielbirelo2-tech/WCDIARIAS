@@ -46,7 +46,7 @@ for(const [r,p] of Object.entries({'/diarias':'diaries:view','/correcoes':'corre
 // Auth/user management
 for(const x of ['getStoredUsers','saveStoredUsers','addUser','updateUser','toggleUser','login','logout']) ok(`auth ${x}`,auth.includes(x));
 ok('unknown login blocked',auth.includes('if (!entry) return { success: false'));
-ok('wrong password blocked',auth.includes('if (entry.pass !== provided)'));
+ok('wrong password blocked',auth.includes('if (!valid) return { success: false, message: "Senha incorreta'));
 ok('inactive user blocked',/active === false|!entry\.user\.active/.test(auth));
 ok('gmail validation',auth.includes('@gmail\\.com'));
 ok('new user persisted via state + effect',auth.includes('setUsers((prev) => [...prev, { user: newUser, pass: hashed }])')&&auth.includes('useEffect(() => { saveStoredUsers(users); }, [users])'));

@@ -224,18 +224,49 @@ function persistJson(key: string, value: unknown): boolean {
 }
 
 /**
- * Senhas nunca são gravadas em texto puro: SHA-256 nativo do navegador.
- * Usuários antigos (texto puro) migram para hash no primeiro login bem-sucedido.
+ * Senhas nunca são gravadas em texto puro: PBKDF2 (SHA-256, 100 mil iterações)
+ * com salt aleatório por usuário — nativo do navegador, sem dependências.
+ * Formato guardado: pbkdf2$<iterações>$<salt hex>$<hash hex>.
+ * Migração: usuários antigos (texto puro ou hash simples) sobem para PBKDF2
+ * automaticamente no primeiro login bem-sucedido.
  */
-export async function hashPassword(password: string): Promise<string> {
-  const bytes = new TextEncoder().encode(password);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+const PBKDF2_ITERATIONS = 100_000;
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Formato do hash: 64 caracteres hexadecimais. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return derivePbkdf2(password, salt, PBKDF2_ITERATIONS);
+}
+
+async function derivePbkdf2(password: string, salt: Uint8Array, iterations: number): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations }, key, 256);
+  return `pbkdf2$${iterations}$${bytesToHex(salt)}$${bytesToHex(new Uint8Array(bits))}`;
+}
+
+/** Formatos aceitos: pbkdf2$… (atual), sha256 simples de 64 hex (legado), texto puro (legado). */
 export function isPasswordHashed(pass: string): boolean {
-  return /^[0-9a-f]{64}$/.test(pass);
+  return /^pbkdf2\$\d+\$/.test(pass) || /^[0-9a-f]{64}$/.test(pass);
+}
+
+/** Confere a senha informada contra o formato armazenado (pbkdf2, sha256 legado ou texto puro). */
+export async function verifyPassword(stored: string, provided: string): Promise<boolean> {
+  if (stored.startsWith("pbkdf2$")) {
+    const [, iterStr, saltHex] = stored.split("$");
+    const iterations = Number(iterStr);
+    const salt = new Uint8Array((saltHex.match(/../g) || []).map((h) => parseInt(h, 16)));
+    const derived = await derivePbkdf2(provided, salt, iterations);
+    return derived === stored;
+  }
+  if (/^[0-9a-f]{64}$/.test(stored)) {
+    // Legado v9.16.14: hash SHA-256 simples.
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(provided));
+    return bytesToHex(new Uint8Array(digest)) === stored;
+  }
+  return stored === provided;
 }
 
 export function saveStoredUsers(users: UserCredential[]): void {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { ROLE_LABELS } from "@/types";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { useTheme } from "@/contexts/theme/ThemeContext";
 import { Logo } from "@/components/branding/Logo";
 import { LayoutDashboard, CalendarCheck, Wrench, ShieldCheck, History, LogOut, Sun, Moon, Menu, X, Bell, ChevronDown, CircleHelp, DoorOpen, Eye, ClipboardList, CalendarDays, Users, Clock3, LockKeyhole, Wallet, FileBarChart, Monitor, Settings2, Sparkles } from "lucide-react";
@@ -78,6 +79,24 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const handleLogout = () => { logout(); toast.info("Sessão encerrada com segurança."); };
 
+  // Troca da própria senha: disponível para qualquer usuário logado, sem precisar de admin.
+  const { changeOwnPassword } = useAuth();
+  const [pwdOpen, setPwdOpen] = useState(false);
+  const [pwdCurrent, setPwdCurrent] = useState("");
+  const [pwdNext, setPwdNext] = useState("");
+  const [pwdConfirm, setPwdConfirm] = useState("");
+  const [pwdBusy, setPwdBusy] = useState(false);
+
+  const openPwdDialog = () => { setPwdCurrent(""); setPwdNext(""); setPwdConfirm(""); setPwdOpen(true); };
+  const submitPassword = async () => {
+    if (pwdNext !== pwdConfirm) { toast.error("A confirmação não confere com a nova senha."); return; }
+    setPwdBusy(true);
+    const result = await changeOwnPassword(pwdCurrent, pwdNext);
+    setPwdBusy(false);
+    if (result.success) { toast.success(result.message); setPwdOpen(false); }
+    else toast.error(result.message);
+  };
+
   return (
     <div className="dashboard-shell min-h-screen flex flex-col md:flex-row text-foreground">
       <aside className="sidebar-panel hidden md:flex flex-col w-[256px] shrink-0 text-sidebar-foreground select-none h-screen sticky top-0">
@@ -109,6 +128,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
         <div className="px-4 pb-5 space-y-1">
           <div className="border-t border-white/10 pt-4 mb-2" />
+          <button onClick={openPwdDialog} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><LockKeyhole className="w-[18px] h-[18px]" /><span>Trocar minha senha</span></button>
           <button onClick={() => toast.info("Central de ajuda disponível para os administradores da operação.")} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><CircleHelp className="w-[18px] h-[18px]" /><span>Central de Ajuda</span></button>
           <button onClick={toggleTheme} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><span className="w-[18px] flex justify-center">{theme === "dark" ? <Moon className="w-4 h-4 text-[#a7e8b5]" /> : <Sun className="w-4 h-4 text-[#ffe29a]" />}</span><span>Tema {theme === "dark" ? "Escuro" : "Claro"}</span></button>
           <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold rounded-xl text-[#ffb1b1] hover:bg-white/10 transition-colors"><LogOut className="w-[18px] h-[18px]" /><span>Sair do sistema</span></button>
@@ -118,7 +138,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="topbar-panel h-[78px] px-4 sm:px-7 flex items-center justify-between sticky top-0 z-40">
           <div className="md:hidden"><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-xl bg-secondary text-foreground">{mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}</button></div>
-          <div className="hidden md:flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-[#169b43] shadow-[0_0_0_4px_rgba(22,155,67,.12)]" /><span className="text-sm font-bold">WC Diárias <span className="text-[#169b43] dark:text-[#8be5a1]">V9.16.10</span></span><span className="text-sm text-muted-foreground">/ Painel de controle</span></div>
+          <div className="hidden md:flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-[#169b43] shadow-[0_0_0_4px_rgba(22,155,67,.12)]" /><span className="text-sm font-bold">WC Diárias <span className="text-[#169b43] dark:text-[#8be5a1]">V9.17 FINAL</span></span><span className="text-sm text-muted-foreground">/ Painel de controle</span></div>
           <div className="md:hidden"><Logo size="sm" /></div>
           <div className="flex items-center gap-3"><div className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-secondary border border-border text-xs font-semibold text-muted-foreground">{user?.unit}</div><button onClick={() => toast.info("Você não possui novas notificações.")} className="w-10 h-10 rounded-[13px] bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"><Bell className="w-[18px] h-[18px]" /></button><div className="hidden sm:flex items-center gap-2 text-sm font-bold"><div className="w-8 h-8 rounded-full bg-[#dff6e5] text-[#137336] flex items-center justify-center">{user?.name.charAt(0)}</div><span>{user?.name.split(" ")[0]}</span></div></div>
         </header>
@@ -127,6 +147,32 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
         <main className="content-canvas flex-1 p-4 sm:p-6 lg:p-8"><div className="page-content max-w-[1400px] w-full mx-auto">{children}</div></main>
       </div>
+
+      <ConfirmDialog
+        open={pwdOpen}
+        onOpenChange={setPwdOpen}
+        title="Trocar minha senha"
+        description="Informe a senha atual e a nova (mínimo 6 caracteres)."
+        confirmLabel="Salvar nova senha"
+        cancelLabel="Cancelar"
+        variant="default"
+        onConfirm={submitPassword}
+      >
+        <div className="space-y-3 pt-2">
+          <label className="block text-xs font-bold">
+            Senha atual
+            <input type="password" autoComplete="current-password" value={pwdCurrent} onChange={(e) => setPwdCurrent(e.target.value)} className="mt-1 w-full p-2.5 border rounded-xl bg-background" />
+          </label>
+          <label className="block text-xs font-bold">
+            Nova senha
+            <input type="password" autoComplete="new-password" value={pwdNext} onChange={(e) => setPwdNext(e.target.value)} className="mt-1 w-full p-2.5 border rounded-xl bg-background" />
+          </label>
+          <label className="block text-xs font-bold">
+            Confirmar nova senha
+            <input type="password" autoComplete="new-password" value={pwdConfirm} onChange={(e) => setPwdConfirm(e.target.value)} className="mt-1 w-full p-2.5 border rounded-xl bg-background" />
+          </label>
+        </div>
+      </ConfirmDialog>
     </div>
   );
 };
