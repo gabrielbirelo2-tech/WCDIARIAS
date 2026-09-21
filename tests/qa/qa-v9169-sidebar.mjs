@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const f = fs.readFileSync("client/src/components/DashboardLayout.tsx", "utf8");
+const css = fs.readFileSync("client/src/index.css", "utf8");
+assert.match(f, /sidebar-nav-wrap/);
+assert.match(f, /sidebar-custom-scrollbar/);
+assert.match(f, /sidebar-custom-scrollbar-thumb/);
+assert.match(f, /sidebarNavRef/);
+assert.match(f, /startSidebarDrag/);
+assert.doesNotMatch(f, /Rolagem lateral.*Personalizada/);
+assert.doesNotMatch(f, /SlidersHorizontal/);
+assert.match(css, /sidebar-custom-scrollbar/);
+assert.match(css, /scrollbar-width: none/);
+assert.match(css, /cursor: grab/);
+console.log("QA V9.16.9 SIDEBAR: PASSOU");

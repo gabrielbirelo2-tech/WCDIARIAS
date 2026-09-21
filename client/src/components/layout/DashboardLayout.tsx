@@ -1,0 +1,132 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
+import { useAuth } from "@/contexts/auth/AuthContext";
+import { ROLE_LABELS } from "@/types";
+import { useTheme } from "@/contexts/theme/ThemeContext";
+import { Logo } from "@/components/branding/Logo";
+import { LayoutDashboard, CalendarCheck, Wrench, ShieldCheck, History, LogOut, Sun, Moon, Menu, X, Bell, ChevronDown, CircleHelp, DoorOpen, Eye, ClipboardList, CalendarDays, Users, Clock3, LockKeyhole, Wallet, FileBarChart, Monitor, Settings2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+
+interface LayoutProps { children: React.ReactNode; }
+
+export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
+  const [location] = useLocation();
+  const { user, role, logout, can } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
+  const [sidebarScroll, setSidebarScroll] = useState({ top: 0, height: 0, thumb: 0 });
+
+  const navigation = [
+    { name: "Visão Geral", href: "/", icon: LayoutDashboard, allowed: can("dashboard:view") },
+    { name: "Central de Trabalho", href: "/central", icon: Sparkles, allowed: can("central:view") },
+    { name: "Portaria", href: "/gate", icon: DoorOpen, allowed: can("gate:view") },
+    { name: "Quem está hoje", href: "/today", icon: Eye, allowed: can("today:view") },
+    { name: "Planejamento / Escala", href: "/planned", icon: ClipboardList, allowed: can("planning:view") },
+    { name: "Calendário", href: "/calendar", icon: CalendarDays, allowed: can("calendar:view") },
+    { name: "Trabalhadores", href: "/workers", icon: Users, allowed: can("workers:view") },
+    { name: "Diárias", href: "/diarias", icon: CalendarCheck, allowed: can("diaries:view") },
+    { name: "Horas Extras", href: "/overtime", icon: Clock3, allowed: can("overtime:view") },
+    { name: "Correções", href: "/correcoes", icon: Wrench, allowed: can("corrections:view") },
+    { name: "Fechamento", href: "/closing", icon: LockKeyhole, allowed: can("closing:view") },
+    { name: "Pagamentos", href: "/payments", icon: Wallet, allowed: can("payments:view") },
+    { name: "Relatórios", href: "/reports", icon: FileBarChart, allowed: can("reports:view") },
+    { name: "Painel TV", href: "/tv", icon: Monitor, allowed: can("tv:view") },
+    { name: "Auditoria", href: "/auditoria", icon: History, allowed: can("audit:view") },
+    { name: "Usuários & Permissões", href: "/usuarios", icon: ShieldCheck, allowed: can("users:view") },
+    { name: "Configurações", href: "/settings", icon: Settings2, allowed: can("settings:view") }
+  ];
+
+
+  useEffect(() => {
+    const el = sidebarNavRef.current;
+    if (!el) return;
+    const update = () => {
+      const visible = el.clientHeight;
+      const total = el.scrollHeight;
+      const max = Math.max(0, total - visible);
+      const thumb = total > visible ? Math.max(46, visible * (visible / total)) : 0;
+      const travel = Math.max(0, visible - thumb);
+      const top = max ? (el.scrollTop / max) * travel : 0;
+      setSidebarScroll({ top, height: visible, thumb });
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => { el.removeEventListener("scroll", update); window.removeEventListener("resize", update); ro?.disconnect(); };
+  }, [navigation.length]);
+
+  const startSidebarDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = sidebarNavRef.current;
+    if (!el || sidebarScroll.thumb <= 0) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const startScroll = el.scrollTop;
+    const travel = Math.max(1, sidebarScroll.height - sidebarScroll.thumb);
+    const max = Math.max(1, el.scrollHeight - el.clientHeight);
+    const move = (ev: PointerEvent) => {
+      el.scrollTop = startScroll + ((ev.clientY - startY) / travel) * max;
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+  };
+
+
+
+  const handleLogout = () => { logout(); toast.info("Sessão encerrada com segurança."); };
+
+  return (
+    <div className="dashboard-shell min-h-screen flex flex-col md:flex-row text-foreground">
+      <aside className="sidebar-panel hidden md:flex flex-col w-[256px] shrink-0 text-sidebar-foreground select-none h-screen sticky top-0">
+        <div className="p-5">
+          <div className="sidebar-brand px-4 py-3"><Logo size="sm" /></div>
+        </div>
+
+        <div className="sidebar-user mx-4 mb-5 p-3 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-[14px] bg-white flex items-center justify-center shadow-sm overflow-hidden ring-1 ring-black/5"><img src="/assets/branding/wc-icon.png" alt="W&C Alimentos" className="w-full h-full object-cover" draggable={false} /></div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold truncate text-white">{user?.name}</p>
+            <p className="text-[11px] text-[#a7e8b5] uppercase tracking-wider mt-1">● {user?.role ? ROLE_LABELS[user.role] : ""}</p>
+          </div>
+          <ChevronDown className="w-4 h-4 text-white/50" />
+        </div>
+
+        <div className="px-5 text-[10px] font-bold uppercase tracking-[.16em] text-white/35 mb-2">Navegação principal</div>
+        <div className="sidebar-nav-wrap min-h-0 flex-1 relative overflow-hidden">
+        <nav ref={sidebarNavRef} className="sidebar-nav-scroll min-h-0 h-full px-3 pb-2 space-y-1">
+          {navigation.map((item) => {
+            if (!item.allowed) return null;
+            const active = location === item.href;
+            const Icon = item.icon;
+            return <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`nav-link flex items-center gap-3 px-3 py-3 text-sm font-semibold transition-all ${active ? "active" : ""}`}><Icon className="w-[18px] h-[18px]" /><span>{item.name}</span></Link>;
+          })}
+        </nav>
+        {sidebarScroll.thumb > 0 && <div className="sidebar-custom-scrollbar" aria-hidden="true"><div className="sidebar-custom-scrollbar-thumb" onPointerDown={startSidebarDrag} style={{ height: `${sidebarScroll.thumb}px`, transform: `translateY(${sidebarScroll.top}px)` }} /></div>}
+        </div>
+
+        <div className="px-4 pb-5 space-y-1">
+          <div className="border-t border-white/10 pt-4 mb-2" />
+          <button onClick={() => toast.info("Central de ajuda disponível para os administradores da operação.")} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><CircleHelp className="w-[18px] h-[18px]" /><span>Central de Ajuda</span></button>
+          <button onClick={toggleTheme} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><span className="w-[18px] flex justify-center">{theme === "dark" ? <Moon className="w-4 h-4 text-[#a7e8b5]" /> : <Sun className="w-4 h-4 text-[#ffe29a]" />}</span><span>Tema {theme === "dark" ? "Escuro" : "Claro"}</span></button>
+          <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold rounded-xl text-[#ffb1b1] hover:bg-white/10 transition-colors"><LogOut className="w-[18px] h-[18px]" /><span>Sair do sistema</span></button>
+        </div>
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="topbar-panel h-[78px] px-4 sm:px-7 flex items-center justify-between sticky top-0 z-40">
+          <div className="md:hidden"><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-xl bg-secondary text-foreground">{mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}</button></div>
+          <div className="hidden md:flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-[#169b43] shadow-[0_0_0_4px_rgba(22,155,67,.12)]" /><span className="text-sm font-bold">WC Diárias <span className="text-[#169b43] dark:text-[#8be5a1]">V9.16.10</span></span><span className="text-sm text-muted-foreground">/ Painel de controle</span></div>
+          <div className="md:hidden"><Logo size="sm" /></div>
+          <div className="flex items-center gap-3"><div className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-secondary border border-border text-xs font-semibold text-muted-foreground">{user?.unit}</div><button onClick={() => toast.info("Você não possui novas notificações.")} className="w-10 h-10 rounded-[13px] bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"><Bell className="w-[18px] h-[18px]" /></button><div className="hidden sm:flex items-center gap-2 text-sm font-bold"><div className="w-8 h-8 rounded-full bg-[#dff6e5] text-[#137336] flex items-center justify-center">{user?.name.charAt(0)}</div><span>{user?.name.split(" ")[0]}</span></div></div>
+        </header>
+
+        {mobileMenuOpen && <div className="md:hidden bg-[#08241a] text-white p-4 space-y-1 z-30 shadow-xl max-h-[calc(100vh-78px)] overflow-y-auto sidebar-nav-scroll sidebar-scroll-custom">{navigation.map((item) => item.allowed && <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold ${location === item.href ? "bg-[#169b43]" : "hover:bg-white/10"}`}><item.icon className="w-4 h-4" /><span>{item.name}</span></Link>)}<button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-[#ffb1b1]"><LogOut className="w-4 h-4" /><span>Sair do sistema</span></button></div>}
+
+        <main className="content-canvas flex-1 p-4 sm:p-6 lg:p-8"><div className="page-content max-w-[1400px] w-full mx-auto">{children}</div></main>
+      </div>
+    </div>
+  );
+};

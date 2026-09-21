@@ -1,0 +1,176 @@
+import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import {
+  User, UserRole, PermissionKey, UserCredential, DEFAULT_USERS,
+  DEFAULT_ROLE_PERMISSIONS, ALL_GRANULAR_PERMISSIONS, getEffectivePermissions, getStoredUsers, saveStoredUsers, addAuditLog, hasPermission, expandPermissions
+} from "@/types";
+
+interface AuthContextType {
+  user: User | null;
+  role: UserRole | null;
+  isAuthenticated: boolean;
+  login: (username: string, pass: string) => { success: boolean; message: string };
+  logout: () => void;
+  can: (permission: PermissionKey) => boolean;
+  users: UserCredential[];
+  addUser: (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => { success: boolean; message: string };
+  updateUser: (username: string, data: { name?: string; role?: UserRole; unit?: string; password?: string; permissions?: PermissionKey[] }) => { success: boolean; message: string };
+  toggleUser: (username: string) => { success: boolean; message: string };
+  canManageUsers: boolean;
+  canConfirmDaily: boolean;
+  canEditCorrections: boolean;
+  canDeleteDaily: boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const SESSION_KEY = "wc_diarias_auth_user_v9161";
+
+const CLEAN_USERS_MARKER = "wc_diarias_users_clean_v9169";
+
+function normalizedUsers(): UserCredential[] {
+  // V9.16.9: primeira abertura limpa os usuários herdados das versões anteriores.
+  // Depois disso, os usuários criados pelo administrador permanecem normalmente.
+  let custom: UserCredential[] = [];
+  try {
+    if (typeof window !== "undefined" && localStorage.getItem(CLEAN_USERS_MARKER) !== "1") {
+      localStorage.removeItem("wc_diarias_users_v9168");
+      localStorage.removeItem("wc_diarias_users_v9167");
+      localStorage.removeItem("wc_diarias_users_v9166");
+      localStorage.setItem(CLEAN_USERS_MARKER, "1");
+    }
+  } catch {}
+  custom = getStoredUsers();
+  const map = new Map<string, UserCredential>();
+  Object.values(DEFAULT_USERS).forEach((entry) => map.set(entry.user.username.toLowerCase(), entry));
+  custom.forEach((entry) => {
+    // Migração transparente das versões anteriores: Supervisor -> Gerente e Operador -> Porteiro.
+    const legacyRole = entry.user.role as string;
+    const migratedRole = legacyRole === "supervisor" ? "gerente" : legacyRole === "operador" ? "porteiro" : legacyRole;
+    if (migratedRole === "admin" || migratedRole === "gerente" || migratedRole === "financeiro" || migratedRole === "porteiro") {
+      const wasLegacy = legacyRole === "supervisor" || legacyRole === "operador";
+      map.set(entry.user.username.toLowerCase(), {
+        ...entry,
+        user: { ...entry.user, role: migratedRole, permissions: rolePermissions(migratedRole, wasLegacy ? undefined : entry.user.permissions), active: entry.user.active !== false },
+      });
+    }
+  });
+  return [...map.values()].map((entry) => ({
+    ...entry,
+    user: {
+      ...entry.user,
+      permissions: rolePermissions(entry.user.role, entry.user.permissions),
+      active: entry.user.active !== false,
+    },
+  }));
+}
+
+function rolePermissions(role: UserRole, custom?: PermissionKey[]): PermissionKey[] {
+  if (role === "admin") return [...ALL_GRANULAR_PERMISSIONS];
+  // Sem uma configuração explícita, usa o perfil padrão do cargo.
+  // Quando o administrador salvou uma configuração personalizada, respeita exatamente essa configuração.
+  return expandPermissions(custom === undefined ? DEFAULT_ROLE_PERMISSIONS[role] : custom, role);
+}
+
+function editingEmailAllowed(value: string): boolean {
+  return /^[a-z0-9._%+-]+@gmail\.com$/.test(value);
+}
+
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [users, setUsers] = useState<UserCredential[]>(normalizedUsers);
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      const stored = localStorage.getItem(SESSION_KEY);
+      if (!stored) return null;
+      const parsed = JSON.parse(stored) as User;
+      const current = normalizedUsers().find((u) => u.user.username.toLowerCase() === parsed.username.toLowerCase());
+      return current?.user.active !== false ? current?.user || null : null;
+    } catch { return null; }
+  });
+
+  useEffect(() => { saveStoredUsers(users); }, [users]);
+  useEffect(() => {
+    if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    else localStorage.removeItem(SESSION_KEY);
+  }, [user]);
+
+  const can = (permission: PermissionKey) => hasPermission(user, permission);
+
+  const login = (username: string, pass: string) => {
+    const cleanUser = username.trim().toLowerCase();
+    const cleanPass = pass.trim();
+    if (!cleanUser || !cleanPass) return { success: false, message: "Preencha o usuário e a senha para continuar." };
+    const entry = users.find((u) => u.user.username.toLowerCase() === cleanUser);
+    if (!entry) return { success: false, message: "Usuário não encontrado no sistema WC Diárias." };
+    if (entry.user.active === false) return { success: false, message: "Este usuário está desativado. Procure um administrador." };
+    if (entry.pass !== cleanPass) return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
+    const activeUser = { ...entry.user, permissions: rolePermissions(entry.user.role, entry.user.permissions), active: true };
+    setUser(activeUser);
+    addAuditLog(activeUser, "Login Efetuado", `Usuário ${activeUser.name} iniciou sessão com perfil ${activeUser.role.toUpperCase()}.`, "success");
+    return { success: true, message: `Bem-vindo(a), ${activeUser.name}!` };
+  };
+
+  const logout = () => {
+    if (user) addAuditLog(user, "Logout Efetuado", `Sessão encerrada com segurança por ${user.name}.`, "info");
+    setUser(null);
+  };
+
+  const addUser = (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => {
+    if (!can("users:create") && !can("users")) return { success: false, message: "Você não possui permissão para gerenciar usuários." };
+    const username = data.username.trim().toLowerCase();
+    if (!editingEmailAllowed(username)) return { success: false, message: "Informe um Gmail válido, por exemplo: nome@gmail.com." };
+    if (!data.name.trim()) return { success: false, message: "Informe o nome do usuário." };
+    if (data.password.length < 6) return { success: false, message: "A senha deve ter pelo menos 6 caracteres." };
+    if (users.some((u) => u.user.username.toLowerCase() === username)) return { success: false, message: "Este nome de usuário já está cadastrado." };
+    const newUser: User = { username, name: data.name.trim(), role: data.role, unit: data.unit.trim() || "Unidade Principal", permissions: rolePermissions(data.role, data.permissions), active: true };
+    setUsers((prev) => [...prev, { user: newUser, pass: data.password }]);
+    if (user) addAuditLog(user, "Usuário Criado", `Usuário ${newUser.username} criado com perfil ${newUser.role}.`, "success");
+    return { success: true, message: `Usuário ${newUser.name} criado com sucesso.` };
+  };
+
+  const updateUser = (username: string, data: { name?: string; role?: UserRole; unit?: string; password?: string; permissions?: PermissionKey[] }) => {
+    if (!can("users:edit") && !can("users")) return { success: false, message: "Você não possui permissão para gerenciar usuários." };
+    const key = username.toLowerCase();
+    const target = users.find((u) => u.user.username.toLowerCase() === key);
+    if (!target) return { success: false, message: "Usuário não encontrado." };
+    const nextRole = data.role || target.user.role;
+    if (target.user.role === "admin" && nextRole !== "admin" && users.filter((u) => u.user.role === "admin" && u.user.active !== false).length <= 1) return { success: false, message: "Mantenha pelo menos um administrador ativo." };
+    if (data.password !== undefined && data.password.length < 6) return { success: false, message: "A nova senha deve ter pelo menos 6 caracteres." };
+    setUsers((prev) => prev.map((entry) => entry.user.username.toLowerCase() !== key ? entry : {
+      ...entry,
+      pass: data.password !== undefined ? data.password : entry.pass,
+      user: { ...entry.user, name: data.name?.trim() || entry.user.name, role: nextRole, unit: data.unit?.trim() || entry.user.unit, permissions: rolePermissions(nextRole, data.permissions !== undefined ? data.permissions : entry.user.permissions) }
+    }));
+    if (user) addAuditLog(user, "Usuário Atualizado", `Configurações do usuário ${target.user.username} foram alteradas.`, "info");
+    if (user?.username.toLowerCase() === key) {
+      setUser((current) => current ? { ...current, name: data.name?.trim() || current.name, role: nextRole, unit: data.unit?.trim() || current.unit, permissions: rolePermissions(nextRole, data.permissions !== undefined ? data.permissions : current.permissions) } : current);
+    }
+    return { success: true, message: "Usuário atualizado com sucesso." };
+  };
+
+  const toggleUser = (username: string) => {
+    if (!can("users:delete") && !can("users")) return { success: false, message: "Você não possui permissão para gerenciar usuários." };
+    const key = username.toLowerCase();
+    const target = users.find((u) => u.user.username.toLowerCase() === key);
+    if (!target) return { success: false, message: "Usuário não encontrado." };
+    if (user?.username.toLowerCase() === key) return { success: false, message: "Você não pode desativar o próprio usuário." };
+    if (target.user.role === "admin" && target.user.active !== false && users.filter((u) => u.user.role === "admin" && u.user.active !== false).length <= 1) return { success: false, message: "Não é possível desativar o único administrador ativo." };
+    const active = target.user.active === false;
+    setUsers((prev) => prev.map((entry) => entry.user.username.toLowerCase() === key ? { ...entry, user: { ...entry.user, active } } : entry));
+    if (user) addAuditLog(user, active ? "Usuário Ativado" : "Usuário Desativado", `Usuário ${target.user.username} foi ${active ? "ativado" : "desativado"}.`, active ? "success" : "warning");
+    return { success: true, message: `Usuário ${active ? "ativado" : "desativado"} com sucesso.` };
+  };
+
+  const role = user?.role || null;
+  const isAuthenticated = !!user;
+  const value = useMemo(() => ({
+    user, role, isAuthenticated, login, logout, can, users, addUser, updateUser, toggleUser,
+    canManageUsers: can("users:view") || can("users:create") || can("users:edit") || can("users:delete") || can("users:approve") || can("users:export"), canConfirmDaily: can("diaries:approve"), canEditCorrections: can("corrections:edit"), canDeleteDaily: can("diaries:delete")
+  }), [user, role, isAuthenticated, users]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth deve ser utilizado dentro de um AuthProvider");
+  return context;
+};
