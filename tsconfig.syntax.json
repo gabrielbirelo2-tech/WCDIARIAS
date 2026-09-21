@@ -1,6 +1,0 @@
-{
-  "compilerOptions": {
-    "target":"ES2022","module":"ESNext","moduleResolution":"Bundler","jsx":"react-jsx","noEmit":true,"noResolve":true,"types":[],"skipLibCheck":true,"allowJs":false,"strict":false
-  },
-  "include":["client/src/**/*.ts","client/src/**/*.tsx"]
-}

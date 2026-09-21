@@ -1,4 +1,4 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { Route, Switch, Redirect } from "wouter";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,18 +7,32 @@ import { ThemeProvider } from "@/contexts/theme/ThemeContext";
 import { AuthProvider, useAuth } from "@/contexts/auth/AuthContext";
 import { DiariasProvider } from "@/contexts/operations/DiariasContext";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { Skeleton } from "@/components/ui/skeleton";
 
-// Páginas
-import { LoginPage } from "@/pages/auth/LoginPage";
-import { DashboardPage } from "@/pages/dashboard/DashboardPage";
-import { DiariasPage } from "@/pages/records/DiariasPage";
-import { CorrecoesPage } from "@/pages/records/CorrecoesPage";
-import { AuditoriaPage } from "@/pages/admin/AuditoriaPage";
-import { UsuariosPage } from "@/pages/admin/UsuariosPage";
-import NotFound from "@/pages/system/NotFound";
-import { OperationsPage } from "@/pages/operations/OperationsPage";
+// Páginas em code-splitting: cada módulo só baixa quando é usado,
+// deixando o carregamento inicial (login/dashboard) mais rápido.
+const LoginPage = lazy(() => import("@/pages/auth/LoginPage").then(m => ({ default: m.LoginPage })));
+const DashboardPage = lazy(() => import("@/pages/dashboard/DashboardPage").then(m => ({ default: m.DashboardPage })));
+const DiariasPage = lazy(() => import("@/pages/records/DiariasPage").then(m => ({ default: m.DiariasPage })));
+const CorrecoesPage = lazy(() => import("@/pages/records/CorrecoesPage").then(m => ({ default: m.CorrecoesPage })));
+const AuditoriaPage = lazy(() => import("@/pages/admin/AuditoriaPage").then(m => ({ default: m.AuditoriaPage })));
+const UsuariosPage = lazy(() => import("@/pages/admin/UsuariosPage").then(m => ({ default: m.UsuariosPage })));
+const OperationsPage = lazy(() => import("@/pages/operations/OperationsPage").then(m => ({ default: m.OperationsPage })));
+const NotFound = lazy(() => import("@/pages/system/NotFound"));
+
 import { OperationsProvider } from "@/contexts/operations/OperationsContext";
 import { PermissionKey } from "@/types";
+
+/** Fallback de carregamento dos módulos sob demanda. */
+const PageLoading: React.FC = () => (
+  <div className="p-8 space-y-4">
+    <Skeleton className="h-8 w-64" />
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}
+    </div>
+    <Skeleton className="h-64 w-full rounded-2xl" />
+  </div>
+);
 
 // Componente de Rota Protegida
 const ProtectedRoute: React.FC<{
@@ -48,7 +62,9 @@ const ProtectedRoute: React.FC<{
 
   return (
     <DashboardLayout>
-      <Component />
+      <Suspense fallback={<PageLoading />}>
+        <Component />
+      </Suspense>
     </DashboardLayout>
   );
 };
@@ -62,15 +78,19 @@ function Router() {
       <Route path="/">
         {isAuthenticated ? (
           <DashboardLayout>
-            <DashboardPage />
+            <Suspense fallback={<PageLoading />}>
+              <DashboardPage />
+            </Suspense>
           </DashboardLayout>
         ) : (
-          <LoginPage />
+          <Suspense fallback={<PageLoading />}>
+            <LoginPage />
+          </Suspense>
         )}
       </Route>
 
       <Route path="/login">
-        {isAuthenticated ? <Redirect to="/" /> : <LoginPage />}
+        {isAuthenticated ? <Redirect to="/" /> : <Suspense fallback={<PageLoading />}><LoginPage /></Suspense>}
       </Route>
 
       <Route path="/diarias">

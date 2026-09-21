@@ -10,8 +10,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(ROOT, "client", "src"),
-      "@shared": path.resolve(ROOT, "shared"),
-      "@assets": path.resolve(ROOT, "attached_assets"),
     },
   },
   envDir: ROOT,
