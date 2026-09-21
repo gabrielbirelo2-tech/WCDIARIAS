@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-const layout=fs.readFileSync('client/src/components/DashboardLayout.tsx','utf8');
-const css=fs.readFileSync('client/src/index.css','utf8');
+const layout=fs.readFileSync('client/src/components/layout/DashboardLayout.tsx','utf8');
+const css=fs.readFileSync('client/src/app/index.css','utf8');
 const checks=[
  ['sidebar scroll ref exists', layout.includes('sidebarNavRef')],
  ['custom scrollbar is inside sidebar nav wrapper', layout.includes('sidebar-nav-wrap') && layout.includes('sidebar-custom-scrollbar')],

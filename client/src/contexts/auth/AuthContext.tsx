@@ -8,8 +8,11 @@ interface AuthContextType {
   user: User | null;
   role: UserRole | null;
   isAuthenticated: boolean;
+  rememberedUser: User | null;
   login: (username: string, pass: string) => { success: boolean; message: string };
   logout: () => void;
+  /** Limpa o usuário lembrado (botão "Trocar de usuário"). */
+  forgetRememberedUser: () => void;
   can: (permission: PermissionKey) => boolean;
   users: UserCredential[];
   addUser: (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => { success: boolean; message: string };
@@ -23,6 +26,30 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const SESSION_KEY = "wc_diarias_auth_user_v9161";
+const REMEMBERED_KEY = "wc_diarias_remembered_user_v1";
+
+/** Lê o último usuário que fez login (sem senha). null se não houver/inativo/inexistente. */
+function readRememberedUser(users: UserCredential[]): User | null {
+  try {
+    const raw = localStorage.getItem(REMEMBERED_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { username?: string };
+    const username = typeof parsed?.username === "string" ? parsed.username : "";
+    if (!username) return null;
+    const entry = users.find((u) => u.user.username.toLowerCase() === username.toLowerCase());
+    if (!entry || entry.user.active === false) return null;
+    return entry.user;
+  } catch {
+    return null;
+  }
+}
+
+function writeRememberedUser(user: User | null): void {
+  try {
+    if (user) localStorage.setItem(REMEMBERED_KEY, JSON.stringify({ username: user.username, name: user.name }));
+    else localStorage.removeItem(REMEMBERED_KEY);
+  } catch {}
+}
 
 const CLEAN_USERS_MARKER = "wc_diarias_users_clean_v9169";
 
@@ -76,6 +103,7 @@ function editingEmailAllowed(value: string): boolean {
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [users, setUsers] = useState<UserCredential[]>(normalizedUsers);
+  const [rememberedUser, setRememberedUser] = useState<User | null>(() => readRememberedUser(normalizedUsers()));
   const [user, setUser] = useState<User | null>(() => {
     try {
       const stored = localStorage.getItem(SESSION_KEY);
@@ -87,10 +115,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   });
 
   useEffect(() => { saveStoredUsers(users); }, [users]);
+  // Mantém o usuário lembrado sincronizado com o cadastro (ex.: nome alterado, usuário desativado/excluído).
+  useEffect(() => {
+    setRememberedUser((current) => {
+      if (!current) return null;
+      const entry = users.find((u) => u.user.username.toLowerCase() === current.username.toLowerCase());
+      return entry && entry.user.active !== false ? entry.user : null;
+    });
+  }, [users]);
   useEffect(() => {
     if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     else localStorage.removeItem(SESSION_KEY);
   }, [user]);
+  useEffect(() => { writeRememberedUser(rememberedUser); }, [rememberedUser]);
 
   const can = (permission: PermissionKey) => hasPermission(user, permission);
 
@@ -104,6 +141,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (entry.pass !== cleanPass) return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
     const activeUser = { ...entry.user, permissions: rolePermissions(entry.user.role, entry.user.permissions), active: true };
     setUser(activeUser);
+    setRememberedUser(entry.user);
     addAuditLog(activeUser, "Login Efetuado", `Usuário ${activeUser.name} iniciou sessão com perfil ${activeUser.role.toUpperCase()}.`, "success");
     return { success: true, message: `Bem-vindo(a), ${activeUser.name}!` };
   };
@@ -112,6 +150,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (user) addAuditLog(user, "Logout Efetuado", `Sessão encerrada com segurança por ${user.name}.`, "info");
     setUser(null);
   };
+
+  const forgetRememberedUser = () => setRememberedUser(null);
 
   const addUser = (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => {
     if (!can("users:create") && !can("users")) return { success: false, message: "Você não possui permissão para gerenciar usuários." };
@@ -162,9 +202,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const role = user?.role || null;
   const isAuthenticated = !!user;
   const value = useMemo(() => ({
-    user, role, isAuthenticated, login, logout, can, users, addUser, updateUser, toggleUser,
+    user, role, isAuthenticated, rememberedUser, login, logout, forgetRememberedUser, can, users, addUser, updateUser, toggleUser,
     canManageUsers: can("users:view") || can("users:create") || can("users:edit") || can("users:delete") || can("users:approve") || can("users:export"), canConfirmDaily: can("diaries:approve"), canEditCorrections: can("corrections:edit"), canDeleteDaily: can("diaries:delete")
-  }), [user, role, isAuthenticated, users]);
+  }), [user, role, isAuthenticated, rememberedUser, users]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

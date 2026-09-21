@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import ts from '/mnt/data/wcwork/node_modules/typescript/lib/typescript.js';
+import ts from 'typescript';
 
 const root=process.cwd();
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
@@ -21,20 +21,22 @@ for(const p of sourceFiles){
 }
 
 const types=read('client/src/types/index.ts');
-const auth=read('client/src/contexts/AuthContext.tsx');
-const dia=read('client/src/contexts/DiariasContext.tsx');
-const ops=read('client/src/contexts/OperationsContext.tsx');
-const opPage=read('client/src/pages/OperationsPage.tsx');
-const users=read('client/src/pages/UsuariosPage.tsx');
-const layout=read('client/src/components/DashboardLayout.tsx');
-const app=read('client/src/App.tsx');
+const auth=read('client/src/contexts/auth/AuthContext.tsx');
+const dia=read('client/src/contexts/operations/DiariasContext.tsx');
+const ops=read('client/src/contexts/operations/OperationsContext.tsx');
+const opPage=read('client/src/pages/operations/OperationsPage.tsx');
+const users=read('client/src/pages/admin/UsuariosPage.tsx');
+const layout=read('client/src/components/layout/DashboardLayout.tsx');
+const app=read('client/src/app/App.tsx');
 
 // 2) Roles and permission matrix.
 for(const role of ['admin','gerente','financeiro','porteiro']) ok(`Cargo definido: ${role}`, new RegExp(`\\b${role}:\\s*\\[`).test(types) || new RegExp(`\\b${role}:\\s*\\{`).test(types));
 ok('Somente admin é usuário padrão', (types.match(/admin:\s*\{ pass:/g)||[]).length===1 && !/gerente:\s*\{ pass:/.test(types) && !/financeiro:\s*\{ pass:/.test(types) && !/porteiro:\s*\{ pass:/.test(types));
 const modules=['dashboard','central','gate','today','planning','calendar','workers','diaries','overtime','corrections','closing','payments','reports','tv','audit','users','settings'];
 for(const m of modules) ok(`Módulo de permissão existe: ${m}`, types.includes(`{ id: "${m}"`));
-for(const m of modules) ok(`Rota existe: ${m}`, app.includes(`path="/${m}"`) || (m==='dashboard' && app.includes('path="/"')));
+// Rotas usam nomes em português no App (ex: diaries -> diarias).
+const routeFor={planning:'planned',diaries:'diarias',corrections:'correcoes',audit:'auditoria',users:'usuarios'};
+for(const m of modules) ok(`Rota existe: ${m}`, app.includes(`path="/${routeFor[m]??m}"`) || (m==='dashboard' && app.includes('path="/"')));
 ok('Portaria do porteiro possui view/create/edit', types.includes('"gate:view","gate:create","gate:edit"'));
 ok('Porteiro possui today:view', types.includes('"today:view"'));
 ok('Financeiro possui payments view/create/approve/delete', types.includes('"payments:view","payments:create","payments:approve","payments:delete"'));
@@ -68,7 +70,8 @@ for(const s of ['addRecord','confirmRecord','updateCorrection','deleteRecord','s
 ok('Iniciar diária exige gate:create', /canAction\(user, "gate", "create"\)/.test(dia));
 ok('Finalizar diária exige gate:edit', /canAction\(user, "gate", "edit"\)/.test(dia));
 ok('Bloqueia diária aberta duplicada', dia.includes('activeToday'));
-ok('Bloqueia segunda diária no mesmo dia', dia.includes('finalizedToday'));
+// Regra atual: diária aberta bloqueia nova entrada; após saída, nova diária é permitida.
+ok('Bloqueia diária aberta e permite nova após saída', dia.includes('activeToday') && dia.includes('Uma diária finalizada não bloqueia outra entrada'));
 ok('Confirmação exige diaries:approve', /canAction\(user, "diaries", "approve"\)/.test(dia));
 ok('Correção exige corrections:edit', /canAction\(user, "corrections", "edit"\)/.test(dia));
 ok('Exclusão exige diaries:delete', /canAction\(user, "diaries", "delete"\)/.test(dia));
@@ -99,7 +102,7 @@ ok('Pagamento pago só se pending', ops.includes('target.status!=="pending"'));
 ok('Relatórios exportam CSV', opPage.includes('wc-diarias-relatorio.csv'));
 ok('Painel TV não mostra CPF/Pix/valores individuais', opPage.includes('sem CPF, Pix ou valores individuais'));
 ok('Auditoria existe', app.includes('AuditoriaPage') && app.includes('audit:view'));
-ok('Tema claro/escuro existe', read('client/src/contexts/ThemeContext.tsx').includes('toggleTheme'));
+ok('Tema claro/escuro existe', read('client/src/contexts/theme/ThemeContext.tsx').includes('toggleTheme'));
 ok('Sidebar tem área de rolagem', layout.includes('sidebar-nav-scroll'));
 ok('Sidebar tem scrollbar personalizada interna', layout.includes('sidebar-custom-scrollbar'));
 ok('Sidebar arrastável', layout.includes('startSidebarDrag'));

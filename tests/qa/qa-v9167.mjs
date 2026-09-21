@@ -1,7 +1,7 @@
 import fs from 'node:fs';
-const login = fs.readFileSync('client/src/pages/LoginPage.tsx','utf8');
-const auth = fs.readFileSync('client/src/contexts/AuthContext.tsx','utf8');
-const users = fs.readFileSync('client/src/pages/UsuariosPage.tsx','utf8');
+const login = fs.readFileSync('client/src/pages/auth/LoginPage.tsx','utf8');
+const auth = fs.readFileSync('client/src/contexts/auth/AuthContext.tsx','utf8');
+const users = fs.readFileSync('client/src/pages/admin/UsuariosPage.tsx','utf8');
 const types = fs.readFileSync('client/src/types/index.ts','utf8');
 function ok(c,m){ if(!c) throw new Error(m); console.log('✔ '+m); }
 ok(!login.includes('fillQuickLogin'), 'Atalhos antigos de gerente/financeiro/porteiro removidos');

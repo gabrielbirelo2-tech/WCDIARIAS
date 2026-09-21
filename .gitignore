@@ -108,6 +108,12 @@ temp/
 # Webdev artifacts (checkpoint zips, migrations, etc.)
 .webdev/
 
+# Release packages (gerados localmente para deploy no Netlify)
+*.zip
+
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
 .project-config.json
+
+# Freebuff (metadados e logs do agente local)
+.freebuff/

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { addAuditLog, canAction } from "@/types";
 import { useAuth } from "../auth/AuthContext";
+import { toast } from "sonner";
 
 export interface Worker {
   id: string; code: string; name: string; cpf: string; phone: string; area: string; sector: string; job: string;
@@ -44,7 +45,7 @@ function load(): typeof defaults { if(typeof window === "undefined") return defa
 const clean=(s:string)=>s.replace(/\D/g,"");
 export const OperationsProvider:React.FC<{children:ReactNode}> = ({children}) => {
   const {user, can}=useAuth(); const [state,setState]=useState(load);
-  useEffect(()=>localStorage.setItem(KEY,JSON.stringify(state)),[state]);
+  useEffect(()=>{ if(typeof window==="undefined")return; try{localStorage.setItem(KEY,JSON.stringify(state))}catch{toast.error("Não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). As alterações podem se perder ao fechar a página.")} },[state]);
   const addWorker=(data:Omit<Worker,"id"|"code"|"createdAt">)=>{
     if(!user || !canAction(user, "workers", "create")) return {success:false,message:"Você não possui permissão para cadastrar trabalhadores."};
     const cpf=clean(data.cpf); if(!data.name.trim()) return {success:false,message:"Informe o nome do trabalhador."};

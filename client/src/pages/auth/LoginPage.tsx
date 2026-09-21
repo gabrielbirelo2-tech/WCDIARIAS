@@ -2,33 +2,68 @@ import React, { useState } from "react";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { useTheme } from "@/contexts/theme/ThemeContext";
 import { Logo } from "@/components/branding/Logo";
-import { Lock, User as UserIcon, ShieldAlert, ArrowRight, Sun, Moon, CheckCircle2, Sparkles } from "lucide-react";
+import { Lock, User as UserIcon, ShieldAlert, ArrowRight, Sun, Moon, Sparkles, UserRound, ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 import { DEFAULT_USERS } from "@/types";
 
+/** Primeira letra do nome (ou do e-mail) para o avatar do usuário lembrado. */
+function avatarLetter(name: string): string {
+  const clean = name.trim();
+  if (!clean) return "?";
+  const first = clean.split(/\s+/)[0]?.[0];
+  return (first || clean[0]).toUpperCase();
+}
+
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, rememberedUser, forgetRememberedUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [mode, setMode] = useState<"remembered" | "form">(rememberedUser ? "remembered" : "form");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberedPassword, setRememberedPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const doLogin = (user: string, pass: string, onFail: () => void) => {
     setErrorMessage(null);
     setLoading(true);
     setTimeout(() => {
-      const result = login(username.trim(), password);
+      const result = login(user.trim(), pass);
       setLoading(false);
-      if (result.success) toast.success(result.message);
-      else { setErrorMessage(result.message); toast.error(result.message); }
+      if (result.success) {
+        toast.success(result.message);
+      } else {
+        setErrorMessage(result.message);
+        toast.error(result.message);
+        onFail();
+      }
     }, 400);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    doLogin(username, password, () => {});
+  };
+
+  const handleRememberedSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rememberedUser) return;
+    // Mesmo usuário lembrado: a senha continua obrigatória — nada de entrar sem credencial.
+    doLogin(rememberedUser.username, rememberedPassword, () => setRememberedPassword(""));
+  };
+
+  const switchUser = () => {
+    setErrorMessage(null);
+    setRememberedPassword("");
+    setUsername("");
+    setPassword("");
+    setMode("form");
   };
 
   // O atalho administrativo NÃO preenche a senha e nunca autentica sozinho.
   // Isso evita que um visitante entre na conta apenas clicando em um botão.
   const fillAdminUsername = () => {
+    setMode("form");
     setUsername(DEFAULT_USERS.admin.user.username);
     setPassword("");
     setErrorMessage(null);
@@ -58,19 +93,62 @@ export const LoginPage: React.FC = () => {
 
         <div className="p-6 sm:p-10 bg-white/75 dark:bg-[#102a1d]/70">
           <div className="flex justify-center lg:justify-start mb-8"><Logo size="md" /></div>
-          <div className="space-y-2 mb-7">
-            <p className="text-xs font-bold text-[#169b43] uppercase tracking-[.16em]">Acesso corporativo</p>
-            <h2 className="text-3xl font-extrabold tracking-tight text-foreground">Entrar no sistema</h2>
-            <p className="text-sm text-muted-foreground">Use suas credenciais para acessar o painel operacional.</p>
-          </div>
+
+          {mode === "remembered" && rememberedUser ? (
+            <div className="space-y-2 mb-7">
+              <p className="text-xs font-bold text-[#169b43] uppercase tracking-[.16em]">Bem-vindo</p>
+              <h2 className="text-3xl font-extrabold tracking-tight text-foreground">Entre com seu acesso para continuar.</h2>
+            </div>
+          ) : (
+            <div className="space-y-2 mb-7">
+              <p className="text-xs font-bold text-[#169b43] uppercase tracking-[.16em]">Acesso corporativo</p>
+              <h2 className="text-3xl font-extrabold tracking-tight text-foreground">Entrar no sistema</h2>
+              <p className="text-sm text-muted-foreground">Use suas credenciais para acessar o painel operacional.</p>
+            </div>
+          )}
 
           {errorMessage && <div className="p-3.5 mb-5 rounded-xl bg-destructive/10 border border-destructive/30 flex items-start gap-3 text-destructive text-sm font-semibold"><ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" /><span>{errorMessage}</span></div>}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Usuário / Identificação</label><div className="relative"><UserIcon className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" /><input type="text" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="admin ou seu Gmail cadastrado" className="w-full pl-9 pr-3 py-3 rounded-xl border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none" /></div></div>
-            <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Senha de acesso</label><div className="relative"><Lock className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" /><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full pl-9 pr-3 py-3 rounded-xl border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none" /></div></div>
-            <button type="submit" disabled={loading} className="w-full py-3 px-4 rounded-xl bg-[#169b43] hover:bg-[#137d36] text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#169b43]/20 disabled:opacity-50">{loading ? <span>Autenticando...</span> : <><span>Entrar no Sistema</span><ArrowRight className="w-4 h-4" /></>}</button>
-          </form>
+          {mode === "remembered" && rememberedUser ? (
+            <div className="space-y-5">
+              <form onSubmit={handleRememberedSubmit} className="flex flex-col items-center text-center gap-3 pt-2">
+                <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center shadow-inner" aria-hidden="true">
+                  <span className="text-2xl font-extrabold text-primary">{avatarLetter(rememberedUser.name)}</span>
+                </div>
+                <div>
+                  <p className="text-lg font-bold text-foreground">Olá, {rememberedUser.name}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Acesse sua conta digitando sua senha.</p>
+                </div>
+                <div className="w-full space-y-1.5 text-left">
+                  <label htmlFor="remembered-password" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Senha de acesso</label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" />
+                    <input id="remembered-password" type="password" autoComplete="current-password" required value={rememberedPassword} onChange={(e) => setRememberedPassword(e.target.value)} placeholder="••••••••" className="w-full pl-9 pr-3 py-3 rounded-xl border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none" />
+                  </div>
+                </div>
+                <button type="submit" disabled={loading} className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#169b43] via-[#2f9e44] to-[#d12d35] text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#169b43]/20 disabled:opacity-50">
+                  {loading ? <span>Autenticando...</span> : <><span>Entrar</span><ArrowRight className="w-4 h-4" /></>}
+                </button>
+              </form>
+              <button type="button" onClick={() => { forgetRememberedUser(); switchUser(); }} className="w-full py-3 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-sm font-bold text-foreground border border-border transition-colors flex items-center justify-center gap-2">
+                <ChevronLeft className="w-4 h-4" /><span>Trocar de usuário</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Usuário / Identificação</label><div className="relative"><UserIcon className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" /><input type="text" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="admin ou seu Gmail cadastrado" className="w-full pl-9 pr-3 py-3 rounded-xl border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none" /></div></div>
+                <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Senha de acesso</label><div className="relative"><Lock className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" /><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full pl-9 pr-3 py-3 rounded-xl border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none" /></div></div>
+                <button type="submit" disabled={loading} className="w-full py-3 px-4 rounded-xl bg-[#169b43] hover:bg-[#137d36] text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#169b43]/20 disabled:opacity-50">{loading ? <span>Autenticando...</span> : <><span>Entrar no Sistema</span><ArrowRight className="w-4 h-4" /></>}</button>
+              </form>
+
+              {rememberedUser && (
+                <button type="button" onClick={() => { setErrorMessage(null); setMode("remembered"); }} className="mt-3 w-full py-3 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-sm font-bold text-foreground border border-border transition-colors flex items-center justify-center gap-2">
+                  <UserRound className="w-4 h-4" /><span>Continuar como {rememberedUser.name.split(" ")[0]}</span>
+                </button>
+              )}
+            </>
+          )}
 
           <div className="pt-6 mt-6 border-t border-border space-y-3">
             <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Acesso administrativo</p>

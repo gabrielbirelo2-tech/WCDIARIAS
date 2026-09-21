@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
-const f = fs.readFileSync("client/src/components/DashboardLayout.tsx", "utf8");
-const css = fs.readFileSync("client/src/index.css", "utf8");
+const f = fs.readFileSync("client/src/components/layout/DashboardLayout.tsx", "utf8");
+const css = fs.readFileSync("client/src/app/index.css", "utf8");
 assert.match(f, /sidebar-nav-wrap/);
 assert.match(f, /sidebar-custom-scrollbar/);
 assert.match(f, /sidebar-custom-scrollbar-thumb/);

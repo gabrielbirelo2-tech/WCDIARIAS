@@ -3,24 +3,17 @@ import { useDiarias } from "@/contexts/operations/DiariasContext";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { useOperations } from "@/contexts/operations/OperationsContext";
 import { toLocalISODate } from "@/lib/utils";
-import { DailyRecord } from "@/types";
+import { DailyRecord, Shift } from "@/types";
 import {
   Plus,
   CheckCircle,
   X,
   Search,
-  Filter,
   CheckCircle2,
-  AlertCircle,
-  Trash2,
-  Calendar,
-  Clock,
-  User,
-  DollarSign,
-  ShieldCheck,
-  Edit3
+  Trash2
 } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 
 export const DiariasPage: React.FC = () => {
   const { records, addRecord, confirmRecord, deleteRecord } = useDiarias();
@@ -38,13 +31,14 @@ export const DiariasPage: React.FC = () => {
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [selectedRecordToConfirm, setSelectedRecordToConfirm] = useState<DailyRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DailyRecord | null>(null);
 
   // Formulário de Nova Diária
   const [formData, setFormData] = useState({
     collaboratorName: "",
     collaboratorDoc: "",
     date: toLocalISODate(),
-    shift: "diurno" as "diurno" | "noturno" | "integral",
+    shift: "diurno" as Shift,
     sector: "Logística",
     dailyBaseSecondary: defaultBase,
     dailyExtraSecondary: defaultExtra,
@@ -172,15 +166,15 @@ export const DiariasPage: React.FC = () => {
     }
   };
 
-  const handleDelete = (id: string, name: string) => {
-    if (window.confirm(`Tem certeza que deseja excluir o registro ${id} de ${name}?`)) {
-      const res = deleteRecord(id);
-      if (res.success) {
-        toast.success(res.message);
-      } else {
-        toast.error(res.message);
-      }
+  const handleDelete = () => {
+    if (!deleteTarget) return;
+    const res = deleteRecord(deleteTarget.id);
+    if (res.success) {
+      toast.success(res.message);
+    } else {
+      toast.error(res.message);
     }
+    setDeleteTarget(null);
   };
 
   // Pré-visualização do cálculo no modal de criação
@@ -346,7 +340,7 @@ export const DiariasPage: React.FC = () => {
 
                       {canDeleteDaily && (
                         <button
-                          onClick={() => handleDelete(item.id, item.collaboratorName)}
+                          onClick={() => setDeleteTarget(item)}
                           title="Excluir Diária"
                           className="p-1.5 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors inline-flex items-center"
                         >
@@ -435,7 +429,7 @@ export const DiariasPage: React.FC = () => {
                   <select
                     id={shiftSelectId}
                     value={formData.shift}
-                    onChange={(e) => setFormData({ ...formData, shift: e.target.value as any })}
+                    onChange={(e) => setFormData({ ...formData, shift: e.target.value as Shift })}
                     className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   >
                     <option value="diurno">Diurno</option>
@@ -650,6 +644,20 @@ export const DiariasPage: React.FC = () => {
           </div>
         </div>
       )}
+      {/* DIÁLOGO DE CONFIRMAÇÃO DE EXCLUSÃO */}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Excluir diária"
+        description={
+          deleteTarget
+            ? `Tem certeza que deseja excluir o registro ${deleteTarget.id} de ${deleteTarget.collaboratorName}? Esta ação não pode ser desfeita.`
+            : ""
+        }
+        confirmLabel="Excluir"
+        variant="danger"
+        onConfirm={handleDelete}
+      />
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import fs from 'fs';
 const types=fs.readFileSync('client/src/types/index.ts','utf8');
-const auth=fs.readFileSync('client/src/contexts/AuthContext.tsx','utf8');
-const login=fs.readFileSync('client/src/pages/LoginPage.tsx','utf8');
+const auth=fs.readFileSync('client/src/contexts/auth/AuthContext.tsx','utf8');
+const login=fs.readFileSync('client/src/pages/auth/LoginPage.tsx','utf8');
 function ok(c,m){if(!c)throw new Error(m);console.log('✔ '+m)}
 ok((types.match(/admin:\s*\{ pass:/g)||[]).length===1,'Somente o usuário admin existe como padrão');
 ok(!/gerente:\s*\{ pass:/.test(types),'Usuário gerente removido dos padrões');

@@ -8,16 +8,11 @@ import {
   AlertTriangle, ClipboardList, BarChart3, ShieldCheck, PlusCircle, Search,
   UserPlus, CircleDollarSign, CalendarDays, UserCheck, LogIn, LogOut, Settings2
 } from "lucide-react";
+import { Card, Kpi } from "@/components/layout/Panel";
 
 const money = (v:number) => `R$ ${Number(v||0).toFixed(2).replace(".",",")}`;
 const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 
-function Card({children,className=""}:{children:React.ReactNode;className?:string}){
-  return <div className={`bg-card border border-border rounded-2xl shadow-sm ${className}`}>{children}</div>;
-}
-function Kpi({icon:Icon,label,value,sub}:{icon:any;label:string;value:React.ReactNode;sub?:string}){
-  return <Card className="p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</span><span className="p-2.5 rounded-xl bg-primary/10 text-primary"><Icon className="w-5 h-5"/></span></div><div className="text-2xl sm:text-3xl font-black text-foreground mt-3">{value}</div>{sub&&<div className="text-xs text-muted-foreground mt-1">{sub}</div>}</Card>;
-}
 function Quick({href,icon:Icon,title,sub}:{href:string;icon:any;title:string;sub:string}){
   return <Link href={href} className="group block bg-card border border-border rounded-2xl p-4 hover:border-primary/40 hover:shadow-md transition-all"><div className="flex items-center gap-3"><div className="p-3 rounded-xl bg-primary/10 text-primary"><Icon className="w-5 h-5"/></div><div className="min-w-0 flex-1"><div className="font-bold text-foreground">{title}</div><div className="text-xs text-muted-foreground mt-0.5">{sub}</div></div><ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors"/></div></Link>;
 }

@@ -184,6 +184,8 @@ export const DEFAULT_USERS: Record<string, UserCredential> = {
   admin: { pass: "admin123", user: { username: "admin", name: "Administrador", role: "admin", unit: "Unidade Principal", permissions: DEFAULT_ROLE_PERMISSIONS.admin, active: true } },
 };
 
+import { toast } from "sonner";
+
 const USERS_KEY = "wc_diarias_users_v9168";
 const RECORDS_KEY = "wc_diarias_records_v916";
 const LOGS_KEY = "wc_diarias_audit_logs_v916";
@@ -206,9 +208,23 @@ export function getStoredUsers(): UserCredential[] {
     .map((x) => ({ ...x, user: { ...x.user, permissions: expandPermissions(x.user.permissions, x.user.role), active: x.user.active !== false } }));
 }
 
+/**
+ * Persistência segura: nunca deixa uma falha de quota/privacidade quebrar o app
+ * em silêncio — avisa o usuário pelo toast.
+ */
+function persistJson(key: string, value: unknown): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    toast.error("Não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). As alterações podem se perder ao fechar a página.");
+    return false;
+  }
+}
+
 export function saveStoredUsers(users: UserCredential[]): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  persistJson(USERS_KEY, users);
 }
 
 export function getEffectivePermissions(user: User): PermissionKey[] {
@@ -222,8 +238,7 @@ export function getStoredRecords(): DailyRecord[] {
 }
 
 export function saveStoredRecords(records: DailyRecord[]): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+  persistJson(RECORDS_KEY, records);
 }
 
 export function getStoredLogs(): ActivityLog[] {
@@ -233,8 +248,7 @@ export function getStoredLogs(): ActivityLog[] {
 }
 
 export function saveStoredLogs(logs: ActivityLog[]): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(LOGS_KEY, JSON.stringify(logs));
+  persistJson(LOGS_KEY, logs);
 }
 
 export function addAuditLog(
