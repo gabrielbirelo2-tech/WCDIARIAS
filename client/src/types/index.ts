@@ -223,6 +223,21 @@ function persistJson(key: string, value: unknown): boolean {
   }
 }
 
+/**
+ * Senhas nunca são gravadas em texto puro: SHA-256 nativo do navegador.
+ * Usuários antigos (texto puro) migram para hash no primeiro login bem-sucedido.
+ */
+export async function hashPassword(password: string): Promise<string> {
+  const bytes = new TextEncoder().encode(password);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Formato do hash: 64 caracteres hexadecimais. */
+export function isPasswordHashed(pass: string): boolean {
+  return /^[0-9a-f]{64}$/.test(pass);
+}
+
 export function saveStoredUsers(users: UserCredential[]): void {
   persistJson(USERS_KEY, users);
 }
@@ -249,6 +264,69 @@ export function getStoredLogs(): ActivityLog[] {
 
 export function saveStoredLogs(logs: ActivityLog[]): void {
   persistJson(LOGS_KEY, logs);
+}
+
+/* ------------------------------------------------------------------ */
+/* Backup completo: exportar e importar todos os dados do sistema.    */
+/* Os dados vivem no localStorage do navegador — sem backup, uma       */
+/* limpeza do navegador apaga todo o histórico.                        */
+/* ------------------------------------------------------------------ */
+
+export interface BackupFile {
+  app: "wc-diarias";
+  schema: 1;
+  exportedAt: string;
+  data: Record<string, unknown>;
+}
+
+/** Todas as chaves de dados do sistema (com exceção da sessão atual). */
+export const BACKUP_KEYS = [
+  "wc_diarias_operations_v9161",
+  "wc_diarias_records_v916",
+  "wc_diarias_users_v9168",
+  "wc_diarias_audit_logs_v916",
+  "wc_diarias_remembered_user_v1",
+] as const;
+
+export function exportBackup(): void {
+  if (typeof window === "undefined") return;
+  const data: Record<string, unknown> = {};
+  for (const key of BACKUP_KEYS) {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) data[key] = safeParse<unknown>(raw, null);
+  }
+  const backup: BackupFile = { app: "wc-diarias", schema: 1, exportedAt: new Date().toISOString(), data };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  a.href = url;
+  a.download = `wc-diarias-backup-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function importBackup(file: File): Promise<{ success: boolean; message: string }> {
+  if (typeof window === "undefined") return { success: false, message: "Importação indisponível neste ambiente." };
+  let parsed: BackupFile;
+  try {
+    parsed = JSON.parse(await file.text()) as BackupFile;
+  } catch {
+    return { success: false, message: "Arquivo inválido: não é um backup JSON válido." };
+  }
+  if (parsed?.app !== "wc-diarias" || parsed?.schema !== 1 || typeof parsed?.data !== "object" || parsed.data === null) {
+    return { success: false, message: "Arquivo não reconhecido como backup do WC Diárias." };
+  }
+  const keys = Object.keys(parsed.data).filter((k) => (BACKUP_KEYS as readonly string[]).includes(k));
+  if (!keys.length) return { success: false, message: "O backup não contém nenhum dado reconhecido." };
+  try {
+    for (const k of keys) localStorage.setItem(k, JSON.stringify(parsed.data[k]));
+  } catch {
+    return { success: false, message: "Falha ao gravar os dados no navegador. Verifique o espaço disponível." };
+  }
+  return { success: true, message: `Backup restaurado (${keys.length} bloco(s) de dados). A página será recarregada.` };
 }
 
 export function addAuditLog(

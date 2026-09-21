@@ -1,7 +1,12 @@
-// WC Diárias — service worker seguro para deploys Netlify.
-// Não intercepta arquivos da aplicação: isso evita tela branca por cache antigo.
-const CACHE_NAME = 'wc-diarias-static-v2';
-const APP_SHELL = ['/manifest.json', '/assets/icons/icon-192.svg', '/assets/icons/icon-512.svg'];
+// WC Diárias — service worker PWA com suporte offline.
+// Estratégia:
+//  - HTML de navegação: rede primeiro; se falhar (sem internet), serve o shell do cache.
+//  - Assets com hash no nome (/assets/*): cache-first — são imutáveis, o nome muda a cada build.
+//  - Ícones/manifest: cache-first.
+//  - Todo o resto (fonts externas etc.): rede com fallback para cache.
+// Os DADOS do sistema nunca são cacheados aqui: ficam no localStorage do app.
+const CACHE_NAME = 'wc-diarias-static-v3';
+const APP_SHELL = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -22,11 +27,35 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-  // Sempre busca o HTML/JS/CSS atuais no servidor. Só usa cache para ícones/manifest.
-  if (event.request.mode === 'navigate' || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/src/')) {
-    event.respondWith(fetch(event.request));
+  if (url.origin !== self.location.origin) {
+    // Terceiros (Google Fonts etc.): rede com fallback para cache.
+    event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }
+  // Navegação (SPA): rede primeiro, cache do shell como fallback offline.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+          return response;
+        })
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+  // Assets com hash: imutáveis, cache-first.
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        return response;
+      }))
+    );
+    return;
+  }
+  // Demais recursos locais: rede com fallback para cache.
   event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
 });

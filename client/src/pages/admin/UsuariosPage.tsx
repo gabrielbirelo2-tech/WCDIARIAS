@@ -59,9 +59,11 @@ export const UsuariosPage: React.FC = () => {
     setEditing(username); setForm({ username: target.user.username, name: target.user.name, role: target.user.role, unit: target.user.unit, password: "", permissions: target.user.role === "admin" ? [...ALL_GRANULAR_PERMISSIONS] : [...(target.user.permissions || DEFAULT_ROLE_PERMISSIONS[target.user.role])] }); setShowPassword(false); setOpen(true);
   };
   const setRole = (role: UserRole) => setForm(f => ({ ...f, role, permissions: editing ? f.permissions : (role === "admin" ? [...ALL_GRANULAR_PERMISSIONS] : [...DEFAULT_ROLE_PERMISSIONS[role]]) }));
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const result = editing ? updateUser(editing, { name: form.name, role: form.role, unit: form.unit, password: form.password || undefined, permissions: form.permissions }) : addUser(form);
+    const result = editing
+      ? await updateUser(editing, { name: form.name, role: form.role, unit: form.unit, password: form.password || undefined, permissions: form.permissions })
+      : await addUser(form);
     if (result.success) { toast.success(result.message); setOpen(false); } else toast.error(result.message);
   };
 

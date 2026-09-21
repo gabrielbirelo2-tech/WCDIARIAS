@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { useDiarias } from "@/contexts/operations/DiariasContext";
@@ -8,7 +8,7 @@ import {
   Plan,
   Payment,
 } from "@/contexts/operations/OperationsContext";
-import { addAuditLog, DailyRecord, Shift } from "@/types";
+import { addAuditLog, DailyRecord, Shift, exportBackup, importBackup } from "@/types";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Card, Kpi } from "@/components/layout/Panel";
@@ -18,6 +18,8 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   Download,
   FileText,
@@ -29,6 +31,7 @@ import {
   Save,
   Search,
   Settings2,
+  Upload,
   Users,
   Wallet,
   X,
@@ -2270,6 +2273,119 @@ function TV() {
   );
 }
 
+/**
+ * Backup completo dos dados: exportar arquivo JSON e restaurar.
+ * Os dados vivem no navegador — sem backup, uma limpeza apaga tudo.
+ */
+function BackupCard() {
+  const { user } = useAuth();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  const handleExport = () => {
+    exportBackup();
+    if (user) addAuditLog(user, "Backup Exportado", "Backup completo dos dados exportado em JSON.", "info");
+    toast.success("Backup exportado. Guarde o arquivo em local seguro (pendrive ou nuvem).");
+  };
+
+  const handleImport = async (file: File) => {
+    setBusy(true);
+    const result = await importBackup(file);
+    setBusy(false);
+    if (result.success) {
+      if (user) addAuditLog(user, "Backup Restaurado", `Backup importado do arquivo ${file.name}.`, "warning");
+      toast.success(result.message);
+      setTimeout(() => window.location.reload(), 1200);
+    } else {
+      toast.error(result.message);
+    }
+  };
+
+  return (
+    <Card className="p-5">
+      <h2 className="font-bold">Backup dos dados</h2>
+      <p className="text-sm text-muted-foreground mt-1">
+        Os dados ficam salvos neste navegador. Exporte um backup regularmente —
+        se o histórico do navegador for limpo, os dados se perdem.
+      </p>
+      <div className="flex flex-col sm:flex-row gap-3 mt-4">
+        <button
+          onClick={handleExport}
+          className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground font-bold text-sm inline-flex items-center justify-center gap-2"
+        >
+          <Download className="w-4 h-4" /> Exportar backup (JSON)
+        </button>
+        <button
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          className="flex-1 py-3 rounded-xl bg-secondary border border-border font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          <Upload className="w-4 h-4" /> {busy ? "Restaurando..." : "Restaurar backup"}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={e => {
+            const f = e.target.files?.[0];
+            if (f) handleImport(f);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <p className="text-[11px] text-muted-foreground mt-3">
+        Restaurar substitui todos os dados atuais pelos do arquivo. Faça um export antes de testar.
+      </p>
+    </Card>
+  );
+}
+
+/** Ajuda embutida: passo a passo por perfil, para não depender de treinamento verbal. */
+function HelpCard() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card className="p-5">
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between text-left">
+        <div>
+          <h2 className="font-bold">Ajuda — como usar o sistema</h2>
+          <p className="text-sm text-muted-foreground mt-1">Passo a passo das funções principais, por perfil de acesso.</p>
+        </div>
+        {open ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
+      </button>
+      {open && (
+        <div className="mt-5 space-y-5 text-sm">
+          <div>
+            <h3 className="font-bold text-primary text-xs uppercase tracking-wider mb-2">Portaria</h3>
+            <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+              <li>Em <b>Portaria</b>, registre a entrada: pessoa nova cadastra na hora (nome, CPF, PIX) ou use "Pessoa cadastrada".</li>
+              <li>Clique em <b>INICIAR DIÁRIA</b> — a saída fica pendente até a pessoa sair.</li>
+              <li>Na saída, clique em <b>FINALIZAR DIÁRIA</b> — a hora extra é calculada automaticamente.</li>
+            </ol>
+          </div>
+          <div>
+            <h3 className="font-bold text-primary text-xs uppercase tracking-wider mb-2">Confirmação e pagamento</h3>
+            <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+              <li>Em <b>Diárias</b>, confira os valores e confirme a diária (quem tem permissão de aprovar).</li>
+              <li>Erros de ponto/cálculo vão para <b>Correções</b> — sempre ficam registrados na auditoria.</li>
+              <li>Em <b>Fechamento</b>, prepare o pagamento por trabalhador e confirme em <b>Pagamentos</b>.</li>
+            </ol>
+          </div>
+          <div>
+            <h3 className="font-bold text-primary text-xs uppercase tracking-wider mb-2">Administrador</h3>
+            <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+              <li>Crie usuários em <b>Usuários & Permissões</b> — cada perfil vê só o que pode.</li>
+              <li>Ajuste valores e horários aqui nas <b>Configurações</b>.</li>
+              <li><b>Exporte o backup regularmente</b> e guarde o arquivo fora do computador.</li>
+              <li>Toda ação fica registrada na <b>Auditoria</b>.</li>
+            </ol>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Settings() {
   const { settings, updateSettings, holidays } = useOperations();
   const { user } = useAuth();
@@ -2403,6 +2519,8 @@ function Settings() {
           • {holidays.length} feriado(s) cadastrado(s).
         </p>
       </Card>
+      <BackupCard />
+      <HelpCard />
     </div>
   );
 }

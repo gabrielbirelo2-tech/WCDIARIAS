@@ -24,20 +24,19 @@ export const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const doLogin = (user: string, pass: string, onFail: () => void) => {
+  const doLogin = async (user: string, pass: string, onFail: () => void) => {
     setErrorMessage(null);
     setLoading(true);
-    setTimeout(() => {
-      const result = login(user.trim(), pass);
-      setLoading(false);
-      if (result.success) {
-        toast.success(result.message);
-      } else {
-        setErrorMessage(result.message);
-        toast.error(result.message);
-        onFail();
-      }
-    }, 400);
+    await new Promise((r) => setTimeout(r, 400));
+    const result = await login(user.trim(), pass);
+    setLoading(false);
+    if (result.success) {
+      toast.success(result.message);
+    } else {
+      setErrorMessage(result.message);
+      toast.error(result.message);
+      onFail();
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {

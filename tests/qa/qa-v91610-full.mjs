@@ -47,7 +47,7 @@ ok('Visualização é inferida de ação do módulo', types.includes('hasAnyModu
 // 3) Auth/login/user management.
 for(const s of ['getStoredUsers','saveStoredUsers','addUser','updateUser','toggleUser','editingEmailAllowed']) ok(`Auth contém ${s}`, auth.includes(s));
 ok('Login bloqueia usuário inexistente', auth.includes('if (!entry) return { success: false'));
-ok('Login valida senha', auth.includes('if (entry.pass !== cleanPass)'));
+ok('Login valida senha', auth.includes('if (entry.pass !== provided)'));
 ok('Login bloqueia usuário desativado', /active === false|!entry\.user\.active/.test(auth));
 ok('Novos usuários exigem Gmail', auth.includes('@gmail\\.com'));
 ok('Cadastro de usuário aplica padrão do cargo', users.includes('DEFAULT_ROLE_PERMISSIONS[role]'));

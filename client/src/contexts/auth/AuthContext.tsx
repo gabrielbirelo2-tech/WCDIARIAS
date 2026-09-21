@@ -1,22 +1,29 @@
-import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode, useRef, useCallback } from "react";
 import {
   User, UserRole, PermissionKey, UserCredential, DEFAULT_USERS,
-  DEFAULT_ROLE_PERMISSIONS, ALL_GRANULAR_PERMISSIONS, getEffectivePermissions, getStoredUsers, saveStoredUsers, addAuditLog, hasPermission, expandPermissions
+  DEFAULT_ROLE_PERMISSIONS, ALL_GRANULAR_PERMISSIONS, getEffectivePermissions, getStoredUsers, saveStoredUsers, addAuditLog, hasPermission, expandPermissions, hashPassword, isPasswordHashed
 } from "@/types";
+import { toast } from "sonner";
+
+/** Minutos de inatividade antes do logout automático (sessões ficam abertas em PCs compartilhados). */
+export const INACTIVITY_TIMEOUT_MIN = 30;
+const INACTIVITY_MS = INACTIVITY_TIMEOUT_MIN * 60 * 1000;
 
 interface AuthContextType {
   user: User | null;
   role: UserRole | null;
   isAuthenticated: boolean;
   rememberedUser: User | null;
-  login: (username: string, pass: string) => { success: boolean; message: string };
+  login: (username: string, pass: string) => Promise<{ success: boolean; message: string }>;
   logout: () => void;
   /** Limpa o usuário lembrado (botão "Trocar de usuário"). */
   forgetRememberedUser: () => void;
+  /** Logout por inatividade — limpa também o usuário lembrado (PC compartilhado). */
+  autoLogout: () => void;
   can: (permission: PermissionKey) => boolean;
   users: UserCredential[];
-  addUser: (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => { success: boolean; message: string };
-  updateUser: (username: string, data: { name?: string; role?: UserRole; unit?: string; password?: string; permissions?: PermissionKey[] }) => { success: boolean; message: string };
+  addUser: (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => Promise<{ success: boolean; message: string }>;
+  updateUser: (username: string, data: { name?: string; role?: UserRole; unit?: string; password?: string; permissions?: PermissionKey[] }) => Promise<{ success: boolean; message: string }>;
   toggleUser: (username: string) => { success: boolean; message: string };
   canManageUsers: boolean;
   canConfirmDaily: boolean;
@@ -131,14 +138,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const can = (permission: PermissionKey) => hasPermission(user, permission);
 
-  const login = (username: string, pass: string) => {
+  const login = async (username: string, pass: string): Promise<{ success: boolean; message: string }> => {
     const cleanUser = username.trim().toLowerCase();
     const cleanPass = pass.trim();
     if (!cleanUser || !cleanPass) return { success: false, message: "Preencha o usuário e a senha para continuar." };
     const entry = users.find((u) => u.user.username.toLowerCase() === cleanUser);
     if (!entry) return { success: false, message: "Usuário não encontrado no sistema WC Diárias." };
     if (entry.user.active === false) return { success: false, message: "Este usuário está desativado. Procure um administrador." };
-    if (entry.pass !== cleanPass) return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
+    // Compatibilidade: usuários antigos com senha em texto puro comparam direto;
+    // novos usuários (e migração) comparam hash SHA-256.
+    const provided = isPasswordHashed(entry.pass) ? await hashPassword(cleanPass) : cleanPass;
+    if (entry.pass !== provided) return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
+    // Migração transparente: senha antiga em texto puro vira hash no primeiro login OK.
+    if (!isPasswordHashed(entry.pass)) {
+      const hashed = await hashPassword(cleanPass);
+      setUsers((prev) => prev.map((u) => u.user.username.toLowerCase() === cleanUser ? { ...u, pass: hashed } : u));
+    }
     const activeUser = { ...entry.user, permissions: rolePermissions(entry.user.role, entry.user.permissions), active: true };
     setUser(activeUser);
     setRememberedUser(entry.user);
@@ -153,7 +168,39 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const forgetRememberedUser = () => setRememberedUser(null);
 
-  const addUser = (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }) => {
+  /**
+   * Logout por inatividade: em PC compartilhado, sessão esquecida é risco.
+   * Limpa também o usuário lembrado para não reaparecer na tela de login.
+   */
+  const autoLogout = useCallback(() => {
+    setUser((current) => {
+      if (current) {
+        addAuditLog(current, "Logout Automático", `Sessão encerrada por inatividade (${INACTIVITY_TIMEOUT_MIN} min).`, "warning");
+        toast.info(`Sessão encerrada por inatividade (${INACTIVITY_TIMEOUT_MIN} minutos).`);
+      }
+      return null;
+    });
+    setRememberedUser(null);
+  }, []);
+
+  // Monitor de inatividade: qualquer interação reinicia o timer; só conta logado.
+  const timerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    const reset = () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(autoLogout, INACTIVITY_MS);
+    };
+    const events: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "wheel", "touchstart", "focus"];
+    events.forEach((ev) => window.addEventListener(ev, reset, { passive: true }));
+    reset();
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      events.forEach((ev) => window.removeEventListener(ev, reset));
+    };
+  }, [user, autoLogout]);
+
+  const addUser = async (data: { username: string; name: string; role: UserRole; unit: string; password: string; permissions?: PermissionKey[] }): Promise<{ success: boolean; message: string }> => {
     if (!can("users:create") && !can("users")) return { success: false, message: "Você não possui permissão para gerenciar usuários." };
     const username = data.username.trim().toLowerCase();
     if (!editingEmailAllowed(username)) return { success: false, message: "Informe um Gmail válido, por exemplo: nome@gmail.com." };
@@ -161,12 +208,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (data.password.length < 6) return { success: false, message: "A senha deve ter pelo menos 6 caracteres." };
     if (users.some((u) => u.user.username.toLowerCase() === username)) return { success: false, message: "Este nome de usuário já está cadastrado." };
     const newUser: User = { username, name: data.name.trim(), role: data.role, unit: data.unit.trim() || "Unidade Principal", permissions: rolePermissions(data.role, data.permissions), active: true };
-    setUsers((prev) => [...prev, { user: newUser, pass: data.password }]);
+    const hashed = await hashPassword(data.password);
+    setUsers((prev) => [...prev, { user: newUser, pass: hashed }]);
     if (user) addAuditLog(user, "Usuário Criado", `Usuário ${newUser.username} criado com perfil ${newUser.role}.`, "success");
     return { success: true, message: `Usuário ${newUser.name} criado com sucesso.` };
   };
 
-  const updateUser = (username: string, data: { name?: string; role?: UserRole; unit?: string; password?: string; permissions?: PermissionKey[] }) => {
+  const updateUser = async (username: string, data: { name?: string; role?: UserRole; unit?: string; password?: string; permissions?: PermissionKey[] }): Promise<{ success: boolean; message: string }> => {
     if (!can("users:edit") && !can("users")) return { success: false, message: "Você não possui permissão para gerenciar usuários." };
     const key = username.toLowerCase();
     const target = users.find((u) => u.user.username.toLowerCase() === key);
@@ -174,9 +222,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const nextRole = data.role || target.user.role;
     if (target.user.role === "admin" && nextRole !== "admin" && users.filter((u) => u.user.role === "admin" && u.user.active !== false).length <= 1) return { success: false, message: "Mantenha pelo menos um administrador ativo." };
     if (data.password !== undefined && data.password.length < 6) return { success: false, message: "A nova senha deve ter pelo menos 6 caracteres." };
+    const hashed = data.password !== undefined ? await hashPassword(data.password) : undefined;
     setUsers((prev) => prev.map((entry) => entry.user.username.toLowerCase() !== key ? entry : {
       ...entry,
-      pass: data.password !== undefined ? data.password : entry.pass,
+      pass: hashed !== undefined ? hashed : entry.pass,
       user: { ...entry.user, name: data.name?.trim() || entry.user.name, role: nextRole, unit: data.unit?.trim() || entry.user.unit, permissions: rolePermissions(nextRole, data.permissions !== undefined ? data.permissions : entry.user.permissions) }
     }));
     if (user) addAuditLog(user, "Usuário Atualizado", `Configurações do usuário ${target.user.username} foram alteradas.`, "info");
@@ -202,9 +251,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const role = user?.role || null;
   const isAuthenticated = !!user;
   const value = useMemo(() => ({
-    user, role, isAuthenticated, rememberedUser, login, logout, forgetRememberedUser, can, users, addUser, updateUser, toggleUser,
+    user, role, isAuthenticated, rememberedUser, login, logout, forgetRememberedUser, autoLogout, can, users, addUser, updateUser, toggleUser,
     canManageUsers: can("users:view") || can("users:create") || can("users:edit") || can("users:delete") || can("users:approve") || can("users:export"), canConfirmDaily: can("diaries:approve"), canEditCorrections: can("corrections:edit"), canDeleteDaily: can("diaries:delete")
-  }), [user, role, isAuthenticated, rememberedUser, users]);
+  }), [user, role, isAuthenticated, rememberedUser, users, autoLogout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
