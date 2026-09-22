@@ -118,3 +118,6 @@ client/public/__manus__/version.json
 # Freebuff (metadados e logs do agente local)
 .freebuff/
 wc-diarias-backup-*.json
+
+# Local Netlify folder
+.netlify
