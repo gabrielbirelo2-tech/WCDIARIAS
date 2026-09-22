@@ -4,6 +4,10 @@ Sistema de gestão de diárias operacionais: cadastro na portaria, controle de e
 cálculo automático de hora extra, confirmação de diárias, fechamento e pagamentos — com
 permissões por perfil e auditoria completa.
 
+> 📘 **Para o cliente:** guia de entrega e uso em
+> [`docs/guia-do-cliente.md`](docs/guia-do-cliente.md) — versão imprimível em
+> [`docs/guia-do-cliente.html`](docs/guia-do-cliente.html) (abrir → `Ctrl+P` → Salvar como PDF).
+
 ## Stack
 
 React 19 + TypeScript + Vite + Tailwind CSS 4 + Radix UI (shadcn). Dados no `localStorage`
@@ -20,7 +24,7 @@ Por isso:
 - Guarde o arquivo fora do computador (pendrive ou nuvem).
 - Para trocar de computador ou restaurar após uma limpeza do navegador, use
   *Restaurar backup*.
-- As senhas são armazenadas como **hash SHA-256** (nunca em texto puro).
+- As senhas são armazenadas com **PBKDF2 (100 mil iterações + salt individual)** — nunca em texto puro.
 
 ## Desenvolvimento
 

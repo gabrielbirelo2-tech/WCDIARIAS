@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WC Diárias — Guia de Entrega e Uso · W&C Alimentos</title>
+<style>
+  :root{
+    --green:#16a34a; --green-dark:#15803d; --red:#dc2626; --red-dark:#b91c1c;
+    --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --bg:#fafaf9; --card:#ffffff;
+    --green-bg:#f0fdf4; --amber-bg:#fffbeb; --amber-line:#fcd34d; --red-bg:#fef2f2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:var(--ink);
+    background:var(--bg);line-height:1.55;font-size:14.5px}
+  .page{max-width:820px;margin:0 auto;padding:28px 34px 60px}
+
+  /* Cabeçalho */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding-bottom:18px;border-bottom:3px solid var(--ink);margin-bottom:26px}
+  .logo{font-weight:900;font-size:34px;letter-spacing:-1px;
+    background:linear-gradient(135deg,var(--green) 0%,var(--green-dark) 40%,var(--red) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .logo small{display:block;font-size:11px;letter-spacing:4px;color:var(--muted);
+    -webkit-text-fill-color:var(--muted);font-weight:700;margin-top:-2px}
+  .meta{text-align:right;font-size:12px;color:var(--muted)}
+  .meta b{color:var(--ink)}
+  h1{font-size:24px;margin-bottom:4px}
+  .subtitle{color:var(--muted);font-size:14px;margin-bottom:24px}
+
+  h2{font-size:17px;margin:30px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line);
+    display:flex;align-items:center;gap:10px}
+  h2 .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;
+    border-radius:8px;color:#fff;font-size:13px;flex:none;
+    background:linear-gradient(135deg,var(--green),var(--red))}
+  h3{font-size:14px;margin:14px 0 6px}
+  p{margin:6px 0}
+  ul,ol{margin:6px 0 6px 22px}
+  li{margin:3px 0}
+  b{font-weight:700}
+  .muted{color:var(--muted)}
+  .kbd{font-family:Consolas,monospace;font-size:12.5px;background:#f5f5f4;border:1px solid var(--line);
+    border-bottom-width:2px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+  .warn{background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:12px;
+    padding:14px 18px;margin:12px 0}
+  .danger{background:var(--red-bg);border:1px solid #fecaca;border-radius:12px;padding:14px 18px;margin:12px 0}
+  .ok{background:var(--green-bg);border:1px solid #bbf7d0;border-radius:12px;padding:14px 18px;margin:12px 0}
+
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  td:first-child{white-space:nowrap;font-weight:600}
+
+  .steps{counter-reset:st;list-style:none;margin:10px 0}
+  .steps li{counter-increment:st;position:relative;padding:6px 0 6px 40px;margin:0}
+  .steps li::before{content:counter(st);position:absolute;left:0;top:5px;width:26px;height:26px;
+    border-radius:50%;background:var(--green-bg);color:var(--green-dark);border:1.5px solid var(--green);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px}
+
+  .check{list-style:none;margin:8px 0}
+  .check li{position:relative;padding:5px 0 5px 30px}
+  .check li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:16px;
+    border:2px solid var(--green);border-radius:4px;background:#fff}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .footer{margin-top:40px;padding-top:14px;border-top:2px solid var(--line);
+    font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .fill{display:inline-block;min-width:220px;border-bottom:1.5px dotted var(--muted)}
+
+  @media print{
+    body{background:#fff;font-size:12.5px}
+    .page{max-width:100%;padding:10mm 12mm}
+    h2{page-break-after:avoid}
+    .card,.warn,.danger,.ok,table{page-break-inside:avoid}
+    .no-print{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="logo">W&amp;C<small>ALIMENTOS</small></div>
+    <div class="meta">
+      <b>WC Diárias</b> — Sistema de Gestão de Diárias<br>
+      Versão V9.17 FINAL · Guia de Entrega e Uso
+    </div>
+  </header>
+
+  <h1>Guia de entrega e uso</h1>
+  <p class="subtitle">Tudo que a equipe precisa para começar a usar o sistema com segurança:
+     primeiro acesso, senhas, backup dos dados, instalação como aplicativo e o dia a dia por perfil.</p>
+
+  <!-- ============ 1. PRIMEIRO ACESSO ============ -->
+  <h2><span class="num">1</span>Primeiro acesso</h2>
+  <div class="card">
+    <p><b>Endereço do sistema:</b> <span class="fill">&nbsp;</span></p>
+    <p class="muted" style="font-size:12.5px">*(preencher com o link do Netlify entregue)*</p>
+  </div>
+
+  <h3>Acesso inicial do administrador</h3>
+  <ol class="steps">
+    <li>Abra o endereço do sistema no navegador.</li>
+    <li>Entre com o usuário <span class="kbd">admin</span> e a senha padrão <span class="kbd">admin123</span>.</li>
+    <li><b>No mesmo dia</b>, troque a senha: abra o menu lateral (botão no topo) e clique em
+        <b>Trocar minha senha</b>. Informe a senha atual, a nova (mínimo 6 caracteres) e confirme.</li>
+  </ol>
+
+  <div class="danger">
+    <b>⚠️ A senha padrão <span class="kbd">admin123</span> é pública neste guia — troque-a antes de
+    qualquer outra coisa.</b> Quem tiver a senha do administrador controla todo o sistema.
+  </div>
+
+  <h3>A tela “Bem-vindo” (usuário lembrado)</h3>
+  <p>Depois do primeiro login, ao sair do sistema aparece a tela <b>“Bem-vindo · Olá, [nome]”</b>.
+     Ela lembra <b>quem</b> você é — <b>nunca a senha</b>: para entrar, a senha continua sendo sempre
+     solicitada. Use <b>Trocar de usuário</b> para voltar à tela de login completa (por exemplo,
+     quando outra pessoa for usar o mesmo computador).</p>
+
+  <!-- ============ 2. USUÁRIOS ============ -->
+  <h2><span class="num">2</span>Criar os usuários da equipe</h2>
+  <p>Cada pessoa da equipe deve ter o <b>próprio usuário</b> — nunca compartilhe senhas, porque toda
+     ação fica registrada na <b>Auditoria</b> com o nome de quem fez.</p>
+  <ol class="steps">
+    <li>No menu lateral, abra <b>Usuários &amp; Permissões</b>.</li>
+    <li>Crie um usuário para cada pessoa: nome, usuário de acesso e senha inicial.</li>
+    <li>Escolha o <b>perfil</b> — ele define o que a pessoa vê e pode fazer:</li>
+  </ol>
+  <table>
+    <tr><th>Perfil</th><th>O que geralmente faz</th></tr>
+    <tr><td>Administrador</td><td>Tudo: usuários, permissões, configurações, backup e auditoria.</td></tr>
+    <tr><td>Gerente</td><td>Operação do dia a dia: portaria, diárias, correções, planejamento e relatórios.</td></tr>
+    <tr><td>Financeiro</td><td>Fechamento e pagamentos, relatórios e conferência de diárias.</td></tr>
+    <tr><td>Porteiro</td><td>Portaria: registrar entrada e saída (iniciar e finalizar diária).</td></tr>
+  </table>
+  <p class="muted">As permissões de cada perfil podem ser ajustadas finamente em
+     <b>Usuários &amp; Permissões</b>, módulo por módulo.</p>
+
+  <!-- ============ 3. BACKUP ============ -->
+  <h2><span class="num">3</span>Backup dos dados — rotina semanal obrigatória</h2>
+
+  <div class="danger">
+    <b>⚠️ Leia com atenção:</b> os dados (trabalhadores, diárias, pagamentos, usuários) ficam salvos
+    <b>no navegador do computador onde o sistema é usado</b>. Se o histórico do navegador for limpo,
+    ou o computador deixar de funcionar, <b>os dados se perdem</b> — a única proteção é o backup.
+  </div>
+
+  <h3>Como exportar (semanalmente)</h3>
+  <ol class="steps">
+    <li>No menu lateral, abra <b>Configurações</b>.</li>
+    <li>Localize o cartão <b>Backup dos dados</b> e clique em <b>Exportar backup (JSON)</b>.</li>
+    <li>Baixa um arquivo com nome e data, por exemplo
+        <span class="kbd">wc-diarias-backup-2026-09-21-…json</span>.</li>
+    <li>Guarde o arquivo <b>fora do computador</b>: pendrive e/ou nuvem (Google Drive, WhatsApp etc.).</li>
+  </ol>
+
+  <div class="ok">
+    <b>Sugestão de rotina:</b> toda <b>sexta-feira, no fechamento da semana</b>, exportar o backup e
+    enviar para a nuvem/pendrive. São poucos segundos e protegem todo o histórico da empresa.
+  </div>
+
+  <h3>Como restaurar</h3>
+  <p>Em <b>Configurações → Backup dos dados → Restaurar backup</b>, escolha o arquivo JSON mais
+     recente e confirme. O sistema recarrega com todos os dados daquele backup. Use também para
+     <b>mudar de computador</b>: exporte na máquina antiga e restaure na nova.</p>
+
+  <!-- ============ 4. APP ============ -->
+  <h2><span class="num">4</span>Instalar como aplicativo no computador da portaria</h2>
+  <p>O sistema é um aplicativo instalável (PWA): abre em janela própria, com ícone na área de
+     trabalho, sem precisar digitar endereço — e <b>funciona mesmo sem internet</b>.</p>
+  <ol class="steps">
+    <li>Abra o endereço do sistema no <b>Google Chrome</b> ou <b>Microsoft Edge</b>.</li>
+    <li>Clique no ícone de instalação <b>⊕ / ⤓</b> que aparece na barra de endereço
+        (ou no menu ⋮ → <b>Instalar WC Diárias</b> / <b>Criar atalho</b>).</li>
+    <li>Confirme. Um atalho é criado na área de trabalho — o sistema abre como programa próprio.</li>
+  </ol>
+  <div class="card">
+    <b>Sobre o funcionamento offline:</b> depois da primeira abertura, o sistema abre mesmo se a
+    internet cair (comum na portaria). A internet é necessária apenas para a primeira instalação e
+    para receber atualizações. <i>Lembrete: os dados continuam sendo salvos neste computador —
+    o backup do item 3 continua obrigatório.</i>
+  </div>
+
+  <!-- ============ 5. DIA A DIA ============ -->
+  <h2><span class="num">5</span>O dia a dia por perfil</h2>
+  <p class="muted">Este mesmo passo a passo está sempre disponível dentro do sistema, em
+     <b>Configurações → Ajuda — como usar o sistema</b>.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3 style="color:var(--green-dark)">🚪 Portaria</h3>
+      <ol>
+        <li>Em <b>Portaria</b>, registre a entrada: pessoa nova cadastra na hora (nome, CPF, PIX)
+            ou use <b>Pessoa cadastrada</b>.</li>
+        <li>Clique em <b>INICIAR DIÁRIA</b> — a saída fica pendente até a pessoa sair.</li>
+        <li>Na saída, clique em <b>FINALIZAR DIÁRIA</b> — a hora extra é calculada automaticamente.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 style="color:var(--green-dark)">💰 Confirmação e pagamento</h3>
+      <ol>
+        <li>Em <b>Diárias</b>, confira os valores e confirme a diária (quem tem permissão de aprovar).</li>
+        <li>Erros de ponto/cálculo vão para <b>Correções</b> — sempre registrados na auditoria.</li>
+        <li>Em <b>Fechamento</b>, prepare o pagamento por trabalhador e confirme em <b>Pagamentos</b>.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="color:var(--green-dark)">🛠️ Administrador</h3>
+    <ol>
+      <li>Crie usuários em <b>Usuários &amp; Permissões</b> — cada perfil vê só o que pode.</li>
+      <li>Ajuste valores e horários em <b>Configurações</b> (jornada, valor da hora extra, feriados).</li>
+      <li><b>Exporte o backup regularmente</b> e guarde o arquivo fora do computador.</li>
+      <li>Toda ação fica registrada na <b>Auditoria</b>.</li>
+    </ol>
+  </div>
+
+  <!-- ============ 6. SEGURANÇA ============ -->
+  <h2><span class="num">6</span>Segurança da sessão</h2>
+  <ul>
+    <li><b>Troca automática:</b> após <b>30 minutos sem uso</b>, a sessão encerra sozinha —
+        em computador compartilhado, ninguém usa a sessão esquecida do colega. Basta entrar de novo.</li>
+    <li><b>Senha sempre obrigatória:</b> a tela “Olá, …” lembra quem você é, mas a senha é sempre
+        pedida para entrar.</li>
+    <li><b>Senhas protegidas:</b> as senhas são gravadas com criptografia unidirecional (PBKDF2) —
+        não é possível ler a senha de ninguém, nem pelo administrador.</li>
+    <li><b>Esqueceu a senha?</b> Somente o administrador redefine: <b>Usuários &amp; Permissões</b> →
+        editar o usuário → definir nova senha.</li>
+  </ul>
+
+  <!-- ============ 7. PROBLEMAS ============ -->
+  <h2><span class="num">7</span>Problemas comuns</h2>
+  <table>
+    <tr><th>Situação</th><th>O que fazer</th></tr>
+    <tr><td>Esqueci minha senha</td>
+        <td>O administrador redefine em <b>Usuários &amp; Permissões</b> (editar usuário → nova senha).</td></tr>
+    <tr><td>Limpei o histórico e os dados sumiram</td>
+        <td>Em <b>Configurações → Restaurar backup</b>, use o arquivo JSON mais recente guardado fora do PC.</td></tr>
+    <tr><td>Outro computador não vê os mesmos dados</td>
+        <td>É o funcionamento previsto: os dados são do navegador de cada PC. Para migrar, exporte o backup
+            na máquina antiga e restaure na nova.</td></tr>
+    <tr><td>A tela parece desatualizada</td>
+        <td>Pressione <span class="kbd">Ctrl</span> + <span class="kbd">F5</span> para recarregar. Se o app
+            estiver instalado, feche e abra de novo — ele se atualiza sozinho com internet.</td></tr>
+    <tr><td>Sessão fechou sozinha</td>
+        <td>É o logout automático de 30 min de inatividade. Entre novamente com usuário e senha.</td></tr>
+    <tr><td>Erro ao restaurar backup</td>
+        <td>Confira se o arquivo é o JSON exportado pelo próprio sistema
+            (<span class="kbd">wc-diarias-backup-…json</span>) e tente novamente.</td></tr>
+  </table>
+
+  <!-- ============ CHECKLIST ============ -->
+  <h2><span class="num">✓</span>Checklist de entrega</h2>
+  <div class="card">
+    <ul class="check">
+      <li>Senha do <span class="kbd">admin</span> trocada no primeiro acesso.</li>
+      <li>Usuários criados para toda a equipe, um por pessoa, com o perfil certo.</li>
+      <li>Primeiro backup exportado e guardado fora do computador (nuvem/pendrive).</li>
+      <li>Aplicativo instalado no computador da portaria.</li>
+      <li>Dia, horário e responsável da rotina de backup semanal combinados.</li>
+      <li>Este guia impresso ou salvo em local acessível.</li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    <span>W&amp;C Alimentos · WC Diárias · V9.17 FINAL</span>
+    <span>Guia de Entrega e Uso — documento do cliente</span>
+  </div>
+
+</div>
+</body>
+</html>
