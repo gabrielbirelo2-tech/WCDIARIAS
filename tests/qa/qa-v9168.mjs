@@ -8,7 +8,7 @@ ok(!/gerente:\s*\{ pass:/.test(types),'Usuário gerente removido dos padrões');
 ok(!/financeiro:\s*\{ pass:/.test(types),'Usuário financeiro removido dos padrões');
 ok(!/porteiro:\s*\{ pass:/.test(types),'Usuário porteiro removido dos padrões');
 ok(types.includes('wc_diarias_users_v9168'),'Armazenamento de usuários iniciado em chave limpa V9.16.8');
-ok(auth.includes('const [users, setUsers] = useState<UserCredential[]>(normalizedUsers);'),'Usuários carregam somente a base atual');
+ok(auth.includes('setUsers(merged)') && auth.includes('mergeUsers(await getStoredUsers())'),'Usuários carregam somente a base atual (carga validada)');
 ok(auth.includes('getStoredUsers()'),'Usuários cadastrados continuam sendo persistidos');
 ok(login.includes('Acesso administrativo') || login.includes('admin'),'Login mantém acesso administrativo');
 console.log('QA V9.16.8: base de usuários limpa e cadastro futuro preservado.');

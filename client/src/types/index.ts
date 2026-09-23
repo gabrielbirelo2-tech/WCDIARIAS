@@ -185,6 +185,7 @@ export const DEFAULT_USERS: Record<string, UserCredential> = {
 };
 
 import { toast } from "sonner";
+import { readSigned, signPayload, sanitizeDailyRecord } from "@/lib/security";
 
 const USERS_KEY = "wc_diarias_users_v9168";
 const RECORDS_KEY = "wc_diarias_records_v916";
@@ -200,12 +201,56 @@ function safeParse<T>(value: string | null, fallback: T): T {
 }
 
 
-export function getStoredUsers(): UserCredential[] {
+/* ------------------------------------------------------------------ */
+/* Persistência com integridade: os stores sensíveis (usuários,        */
+/* diárias, auditoria e dados operacionais) ficam assinados com HMAC   */
+/* (ver lib/security). Alteração manual no localStorage é detectada e  */
+/* descartada no carregamento — o navegador é ambiente não confiável.  */
+/* Formato antigo (JSON puro, versões anteriores) ainda é aceito na    */
+/* leitura e é assinado automaticamente na próxima gravação.           */
+/* ------------------------------------------------------------------ */
+
+let integrityWarned = false;
+
+export async function readStoredSigned<T>(key: string, fallback: T, validate?: (v: unknown) => T | null): Promise<T> {
+  if (typeof window === "undefined") return fallback;
+  const raw = localStorage.getItem(key);
+  if (!raw) return fallback;
+  if (raw.startsWith("S1$")) {
+    const parsed = await readSigned<unknown>(raw);
+    if (parsed === null) {
+      if (!integrityWarned) {
+        integrityWarned = true;
+        toast.error("Alteração externa de dados detectada (integridade comprometida). Os dados protegidos foram recarregados do estado seguro.");
+      }
+      return fallback;
+    }
+    return validate ? (validate(parsed) ?? fallback) : (parsed as T);
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return validate ? (validate(parsed) ?? fallback) : (parsed as T);
+  } catch {
+    return fallback;
+  }
+}
+
+export async function writeStoredSigned(key: string, value: unknown): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(key, await signPayload(value));
+  } catch {
+    toast.error("Não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). As alterações podem se perder ao fechar a página.");
+  }
+}
+
+export async function getStoredUsers(): Promise<UserCredential[]> {
   if (typeof window === "undefined") return [];
-  const stored = safeParse<unknown>(localStorage.getItem(USERS_KEY), []);
-  if (!Array.isArray(stored)) return [];
-  return stored.filter((x): x is UserCredential => !!x && typeof x === "object" && "user" in x && "pass" in x)
-    .map((x) => ({ ...x, user: { ...x.user, permissions: expandPermissions(x.user.permissions, x.user.role), active: x.user.active !== false } }));
+  return readStoredSigned<UserCredential[]>(USERS_KEY, [], (v) => {
+    if (!Array.isArray(v)) return null;
+    return v.filter((x): x is UserCredential => !!x && typeof x === "object" && "user" in x && "pass" in x)
+      .map((x) => ({ ...x, user: { ...x.user, permissions: expandPermissions(x.user.permissions, x.user.role), active: x.user.active !== false } }));
+  });
 }
 
 /**
@@ -224,13 +269,13 @@ function persistJson(key: string, value: unknown): boolean {
 }
 
 /**
- * Senhas nunca são gravadas em texto puro: PBKDF2 (SHA-256, 100 mil iterações)
+ * Senhas nunca são gravadas em texto puro: PBKDF2 (SHA-256, 150 mil iterações)
  * com salt aleatório por usuário — nativo do navegador, sem dependências.
  * Formato guardado: pbkdf2$<iterações>$<salt hex>$<hash hex>.
  * Migração: usuários antigos (texto puro ou hash simples) sobem para PBKDF2
  * automaticamente no primeiro login bem-sucedido.
  */
-const PBKDF2_ITERATIONS = 100_000;
+const PBKDF2_ITERATIONS = 150_000;
 
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -269,32 +314,34 @@ export async function verifyPassword(stored: string, provided: string): Promise<
   return stored === provided;
 }
 
-export function saveStoredUsers(users: UserCredential[]): void {
-  persistJson(USERS_KEY, users);
+export async function saveStoredUsers(users: UserCredential[]): Promise<void> {
+  await writeStoredSigned(USERS_KEY, users);
 }
 
 export function getEffectivePermissions(user: User): PermissionKey[] {
   return expandPermissions(user.permissions, user.role);
 }
 
-export function getStoredRecords(): DailyRecord[] {
+export async function getStoredRecords(): Promise<DailyRecord[]> {
   if (typeof window === "undefined") return [];
-  const records = safeParse<unknown>(localStorage.getItem(RECORDS_KEY), []);
-  return Array.isArray(records) ? (records as DailyRecord[]) : [];
+  return readStoredSigned<DailyRecord[]>(RECORDS_KEY, [], (v) => {
+    if (!Array.isArray(v)) return null;
+    // Sanitização: apenas campos conhecidos, tipos corretos e limites seguros.
+    return v.map(sanitizeDailyRecord).filter((x): x is DailyRecord => x !== null);
+  });
 }
 
-export function saveStoredRecords(records: DailyRecord[]): void {
-  persistJson(RECORDS_KEY, records);
+export async function saveStoredRecords(records: DailyRecord[]): Promise<void> {
+  await writeStoredSigned(RECORDS_KEY, records);
 }
 
-export function getStoredLogs(): ActivityLog[] {
+export async function getStoredLogs(): Promise<ActivityLog[]> {
   if (typeof window === "undefined") return [];
-  const logs = safeParse<unknown>(localStorage.getItem(LOGS_KEY), []);
-  return Array.isArray(logs) ? (logs as ActivityLog[]) : [];
+  return readStoredSigned<ActivityLog[]>(LOGS_KEY, [], (v) => (Array.isArray(v) ? (v as ActivityLog[]) : null));
 }
 
-export function saveStoredLogs(logs: ActivityLog[]): void {
-  persistJson(LOGS_KEY, logs);
+export async function saveStoredLogs(logs: ActivityLog[]): Promise<void> {
+  await writeStoredSigned(LOGS_KEY, logs);
 }
 
 /* ------------------------------------------------------------------ */
@@ -353,19 +400,37 @@ export async function importBackup(file: File): Promise<{ success: boolean; mess
   const keys = Object.keys(parsed.data).filter((k) => (BACKUP_KEYS as readonly string[]).includes(k));
   if (!keys.length) return { success: false, message: "O backup não contém nenhum dado reconhecido." };
   try {
-    for (const k of keys) localStorage.setItem(k, JSON.stringify(parsed.data[k]));
+    for (const k of keys) {
+      const value = parsed.data[k];
+      // Import validado: usuários e diárias são re-higienizados e re-assinados;
+      // um backup adulterado não consegue injetar cargo/permissões/valores falsos.
+      if (k === USERS_KEY) {
+        const arr = Array.isArray(value)
+          ? value.filter((x): x is UserCredential => !!x && typeof x === "object" && "user" in x && "pass" in x)
+          : [];
+        await saveStoredUsers(arr);
+      } else if (k === RECORDS_KEY) {
+        const arr = Array.isArray(value) ? value.map(sanitizeDailyRecord).filter((x): x is DailyRecord => x !== null) : [];
+        await saveStoredRecords(arr);
+      } else if (k === LOGS_KEY) {
+        const arr = Array.isArray(value) ? (value as ActivityLog[]) : [];
+        await saveStoredLogs(arr);
+      } else {
+        localStorage.setItem(k, JSON.stringify(value));
+      }
+    }
   } catch {
     return { success: false, message: "Falha ao gravar os dados no navegador. Verifique o espaço disponível." };
   }
   return { success: true, message: `Backup restaurado (${keys.length} bloco(s) de dados). A página será recarregada.` };
 }
 
-export function addAuditLog(
+export async function addAuditLog(
   user: User,
   action: string,
   details: string,
   type: ActivityLogType = "info",
-): ActivityLog {
+): Promise<ActivityLog> {
   const log: ActivityLog = {
     id: `LOG-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     timestamp: new Date().toISOString(),
@@ -375,7 +440,7 @@ export function addAuditLog(
     type,
   };
 
-  const logs = getStoredLogs();
-  saveStoredLogs([log, ...logs].slice(0, 2000));
+  const logs = await getStoredLogs();
+  await saveStoredLogs([log, ...logs].slice(0, 2000));
   return log;
 }

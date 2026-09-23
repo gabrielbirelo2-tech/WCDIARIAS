@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
-import { addAuditLog, canAction } from "@/types";
+import { addAuditLog, canAction, readStoredSigned, writeStoredSigned } from "@/types";
+import { sanitizeSettings, sanitizeWorker, sanitizePlan, sanitizePayment, sanitizeHoliday } from "@/lib/security";
 import { useAuth } from "../auth/AuthContext";
 import { toast } from "sonner";
 
@@ -41,11 +42,28 @@ const defaults: {workers:Worker[];plans:Plan[];payments:Payment[];holidays:Holid
   workers: [], plans: [], payments: [], holidays: [], favoriteViews: ["gate","closing","payments"],
   settings: {name:"W&C Alimentos",unit:"Unidade Principal",defaultDaily:100,shiftStart:"07:00",shiftEnd:"20:00",overtimeStart:"20:00",overtimeHourly:15,overdueDays:7,weekendMultiplier:1.5,holidayMultiplier:2,overtimeTolerance:0,overtimeRounding:1,overtimeRoundMode:"exact",overtimeAlertMinutes:180,longShiftHours:16,soundEnabled:true,whatsappSignature:"W&C Alimentos"}
 };
-function load(): typeof defaults { if(typeof window === "undefined") return defaults; try { const x=JSON.parse(localStorage.getItem(KEY)||"null"); return x ? {...defaults,...x,settings:{...defaults.settings,...x.settings}} : defaults; } catch { return defaults; } }
+function load(): Promise<typeof defaults> {
+  if (typeof window === "undefined") return Promise.resolve(defaults);
+  return readStoredSigned<typeof defaults>(KEY, defaults, (v) => {
+    if (!v || typeof v !== "object") return null;
+    const s = v as Record<string, unknown>;
+    const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+    return {
+      workers: arr(s.workers).map(sanitizeWorker).filter((w): w is Worker => w !== null),
+      plans: arr(s.plans).map(sanitizePlan).filter((p): p is Plan => p !== null),
+      payments: arr(s.payments).map(sanitizePayment).filter((p): p is Payment => p !== null),
+      holidays: arr(s.holidays).map(sanitizeHoliday).filter((h): h is Holiday => h !== null),
+      settings: sanitizeSettings(s.settings, defaults.settings),
+      favoriteViews: arr(s.favoriteViews).map((x) => String(x).slice(0, 30)).slice(0, 20),
+    };
+  });
+}
 const clean=(s:string)=>s.replace(/\D/g,"");
 export const OperationsProvider:React.FC<{children:ReactNode}> = ({children}) => {
-  const {user, can}=useAuth(); const [state,setState]=useState(load);
-  useEffect(()=>{ if(typeof window==="undefined")return; try{localStorage.setItem(KEY,JSON.stringify(state))}catch{toast.error("Não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). As alterações podem se perder ao fechar a página.")} },[state]);
+  const {user, can}=useAuth(); const [state,setState]=useState(defaults);
+  const loadedRef = React.useRef(false);
+  useEffect(()=>{ let cancelled=false; load().then(v=>{ if(!cancelled){ loadedRef.current=true; setState({...v}); } }); return ()=>{cancelled=true}; },[]);
+  useEffect(()=>{ if(!loadedRef.current) return; try{ writeStoredSigned(KEY,state) }catch{toast.error("Não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). As alterações podem se perder ao fechar a página.")} },[state]);
   const addWorker=(data:Omit<Worker,"id"|"code"|"createdAt">)=>{
     if(!user || !canAction(user, "workers", "create")) return {success:false,message:"Você não possui permissão para cadastrar trabalhadores."};
     const cpf=clean(data.cpf); if(!data.name.trim()) return {success:false,message:"Informe o nome do trabalhador."};

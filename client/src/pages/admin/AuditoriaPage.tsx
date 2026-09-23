@@ -1,4 +1,4 @@
-import React, { useState, useId } from "react";
+import React, { useState, useEffect, useId } from "react";
 import { getStoredLogs, ActivityLog } from "@/types";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { ShieldCheck, History, Search, Download, Filter } from "lucide-react";
@@ -6,7 +6,16 @@ import { toast } from "sonner";
 
 export const AuditoriaPage: React.FC = () => {
   const { role } = useAuth();
-  const [logs] = useState<ActivityLog[]>(() => getStoredLogs());
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const stored = await getStoredLogs();
+      if (!cancelled) setLogs(stored);
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("todos");
 

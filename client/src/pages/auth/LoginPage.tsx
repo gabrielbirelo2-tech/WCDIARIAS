@@ -27,7 +27,6 @@ export const LoginPage: React.FC = () => {
   const doLogin = async (user: string, pass: string, onFail: () => void) => {
     setErrorMessage(null);
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 400));
     const result = await login(user.trim(), pass);
     setLoading(false);
     if (result.success) {

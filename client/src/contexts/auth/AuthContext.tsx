@@ -3,6 +3,11 @@ import {
   User, UserRole, PermissionKey, UserCredential, DEFAULT_USERS,
   DEFAULT_ROLE_PERMISSIONS, ALL_GRANULAR_PERMISSIONS, getEffectivePermissions, getStoredUsers, saveStoredUsers, addAuditLog, hasPermission, expandPermissions, hashPassword, verifyPassword
 } from "@/types";
+import {
+  signPayload, readSigned, timingSafeEqualHex,
+  loginRateCheck, loginRateFailure, loginRateSuccess,
+  sanitizeUser,
+} from "@/lib/security";
 import { toast } from "sonner";
 
 /** Minutos de inatividade antes do logout automático (sessões ficam abertas em PCs compartilhados). */
@@ -34,8 +39,30 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-const SESSION_KEY = "wc_diarias_auth_user_v9161";
-const REMEMBERED_KEY = "wc_diarias_remembered_user_v1";
+export const REMEMBERED_KEY = "wc_diarias_remembered_user_v1";
+const SESSION_KEY = "wc_diarias_auth_session_v917";
+const SESSION_TTL_MS = INACTIVITY_MS;
+
+/* ------------------------------------------------------------------ */
+/* Sessão assinada (HMAC) com validade de 30 min: alterar o objeto no  */
+/* localStorage (cargo, permissões, nome) invalida a assinatura e a    */
+/* sessão é descartada. O conteúdo do navegador não é confiável.       */
+/* ------------------------------------------------------------------ */
+interface SessionRecord { v: 1; user: User; iat: number }
+
+async function writeSignedSession(user: User): Promise<void> {
+  try {
+    localStorage.setItem(SESSION_KEY, await signPayload({ v: 1, user, iat: Date.now() }));
+  } catch { /* storage bloqueado: sessão permanece só em memória */ }
+}
+
+async function readSignedSession(): Promise<SessionRecord | null> {
+  try { return await readSigned<SessionRecord>(localStorage.getItem(SESSION_KEY)); } catch { return null; }
+}
+
+function clearSession(): void {
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* sem storage */ }
+}
 
 /** Lê o último usuário que fez login (sem senha). null se não houver/inativo/inexistente. */
 function readRememberedUser(users: UserCredential[]): User | null {
@@ -62,10 +89,8 @@ function writeRememberedUser(user: User | null): void {
 
 const CLEAN_USERS_MARKER = "wc_diarias_users_clean_v9169";
 
-function normalizedUsers(): UserCredential[] {
-  // V9.16.9: primeira abertura limpa os usuários herdados das versões anteriores.
-  // Depois disso, os usuários criados pelo administrador permanecem normalmente.
-  let custom: UserCredential[] = [];
+/** Limpeza única dos usuários herdados de versões antigas (V9.16.9). */
+function cleanupLegacyUsersOnce(): void {
   try {
     if (typeof window !== "undefined" && localStorage.getItem(CLEAN_USERS_MARKER) !== "1") {
       localStorage.removeItem("wc_diarias_users_v9168");
@@ -74,7 +99,10 @@ function normalizedUsers(): UserCredential[] {
       localStorage.setItem(CLEAN_USERS_MARKER, "1");
     }
   } catch {}
-  custom = getStoredUsers();
+}
+
+/** Mescla os usuários gravados com os padrões e aplica migrações de cargo. */
+function mergeUsers(custom: UserCredential[]): UserCredential[] {
   const map = new Map<string, UserCredential>();
   Object.values(DEFAULT_USERS).forEach((entry) => map.set(entry.user.username.toLowerCase(), entry));
   custom.forEach((entry) => {
@@ -111,19 +139,44 @@ function editingEmailAllowed(value: string): boolean {
 }
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [users, setUsers] = useState<UserCredential[]>(normalizedUsers);
-  const [rememberedUser, setRememberedUser] = useState<User | null>(() => readRememberedUser(normalizedUsers()));
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const stored = localStorage.getItem(SESSION_KEY);
-      if (!stored) return null;
-      const parsed = JSON.parse(stored) as User;
-      const current = normalizedUsers().find((u) => u.user.username.toLowerCase() === parsed.username.toLowerCase());
-      return current?.user.active !== false ? current?.user || null : null;
-    } catch { return null; }
-  });
+  // O cadastro de usuários e a sessão são carregados de forma assíncrona e
+  // validada (HMAC + TTL). Até lá, ninguém está logado — nada do conteúdo
+  // bruto do localStorage é confiado.
+  const [users, setUsers] = useState<UserCredential[]>([]);
+  const [rememberedUser, setRememberedUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  // Boot: a persistência (sessão, lembrado, usuários) só é liberada depois da
+  // carga validada — senão o efeito de gravação apaga o que ainda não foi lido.
+  const [booted, setBooted] = useState(false);
 
-  useEffect(() => { saveStoredUsers(users); }, [users]);
+  // Carrega usuários assinados e restaura sessão/lembrado com validação.
+  useEffect(() => {
+    let cancelled = false;
+    cleanupLegacyUsersOnce();
+    (async () => {
+      const merged = mergeUsers(await getStoredUsers());
+      if (cancelled) return;
+      setUsers(merged);
+      setRememberedUser(readRememberedUser(merged));
+      const session = await readSignedSession();
+      if (!cancelled && session && session.v === 1) {
+        if (Date.now() - session.iat > SESSION_TTL_MS) clearSession();
+        else {
+          const restored = sanitizeUser(session.user);
+          if (!restored) clearSession();
+          else {
+            const current = merged.find((u) => u.user.username.toLowerCase() === restored.username.toLowerCase());
+            if (!current || current.user.active === false) clearSession();
+            else setUser(current.user);
+          }
+        }
+      }
+      if (!cancelled) setBooted(true);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => { if (booted) saveStoredUsers(users); }, [users, booted]);
   // Mantém o usuário lembrado sincronizado com o cadastro (ex.: nome alterado, usuário desativado/excluído).
   useEffect(() => {
     setRememberedUser((current) => {
@@ -133,10 +186,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
   }, [users]);
   useEffect(() => {
-    if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-    else localStorage.removeItem(SESSION_KEY);
-  }, [user]);
-  useEffect(() => { writeRememberedUser(rememberedUser); }, [rememberedUser]);
+    if (!booted) return;
+    if (user) writeSignedSession(user);
+    else clearSession();
+  }, [user, booted]);
+  useEffect(() => { if (booted) writeRememberedUser(rememberedUser); }, [rememberedUser, booted]);
 
   const can = (permission: PermissionKey) => hasPermission(user, permission);
 
@@ -144,12 +198,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const cleanUser = username.trim().toLowerCase();
     const cleanPass = pass.trim();
     if (!cleanUser || !cleanPass) return { success: false, message: "Preencha o usuário e a senha para continuar." };
+    // Rate limit: 5 falhas por usuário travam novas tentativas por 15 minutos.
+    const rate = loginRateCheck(cleanUser);
+    if (!rate.allowed) {
+      const min = Math.ceil(rate.retryInSeconds / 60);
+      return { success: false, message: `Muitas tentativas de acesso. Aguarde ${min} minuto(s) e tente novamente.` };
+    }
     const entry = users.find((u) => u.user.username.toLowerCase() === cleanUser);
     if (!entry) return { success: false, message: "Usuário não encontrado no sistema WC Diárias." };
     if (entry.user.active === false) return { success: false, message: "Este usuário está desativado. Procure um administrador." };
     // Compatibilidade de formatos: PBKDF2 (atual), SHA-256 legado e texto puro legado.
     const valid = await verifyPassword(entry.pass, cleanPass);
-    if (!valid) return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
+    if (!valid) {
+      loginRateFailure(cleanUser);
+      return { success: false, message: "Senha incorreta. Verifique suas credenciais e tente novamente." };
+    }
+    loginRateSuccess(cleanUser);
     // Migração transparente: qualquer formato antigo sobe para PBKDF2 com salt no primeiro login OK.
     if (!entry.pass.startsWith("pbkdf2$")) {
       const hashed = await hashPassword(cleanPass);
@@ -182,6 +246,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return null;
     });
     setRememberedUser(null);
+    clearSession();
   }, []);
 
   // Monitor de inatividade: qualquer interação reinicia o timer; só conta logado.

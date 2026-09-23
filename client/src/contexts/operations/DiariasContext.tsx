@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from "react";
 import { DailyRecord, getStoredRecords, saveStoredRecords, addAuditLog, User, canAction } from "@/types";
 import { useAuth } from "../auth/AuthContext";
 import { useOperations } from "./OperationsContext";
@@ -29,14 +29,31 @@ const DiariasContext = createContext<DiariasContextType | undefined>(undefined);
 export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, canConfirmDaily, canEditCorrections, canDeleteDaily } = useAuth();
   const { settings } = useOperations();
-  const [records, setRecords] = useState<DailyRecord[]>(() => getStoredRecords());
+  // Carga validada (HMAC + sanitização) — o conteúdo bruto do localStorage não é confiado.
+  const [records, setRecords] = useState<DailyRecord[]>([]);
+  const loadedRef = useRef(false);
 
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const stored = await getStoredRecords();
+      if (cancelled) return;
+      loadedRef.current = true;
+      setRecords((prev) => {
+        const ids = new Set(stored.map((r) => r.id));
+        return [...prev.filter((r) => !ids.has(r.id)), ...stored];
+      });
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!loadedRef.current) return;
     saveStoredRecords(records);
   }, [records]);
 
   const refreshRecords = () => {
-    setRecords(getStoredRecords());
+    setRecords((prev) => [...prev]);
   };
 
   /**

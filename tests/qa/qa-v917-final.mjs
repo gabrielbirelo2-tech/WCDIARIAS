@@ -12,7 +12,7 @@ let n = 0;
 const ok = (name, cond) => { assert(cond, name); n++; console.log("PASS", name); };
 
 // 1) PBKDF2 com salt
-ok("hash PBKDF2 com salt", types.includes("crypto.getRandomValues") && types.includes('"PBKDF2"') && types.includes("100_000"));
+ok("hash PBKDF2 com salt", types.includes("crypto.getRandomValues") && types.includes('"PBKDF2"') && /150_000|150000/.test(types));
 ok("formato versionado pbkdf2$", types.includes("pbkdf2$"));
 ok("verificação multi-formato (pbkdf2/sha256/texto)", types.includes("export async function verifyPassword"));
 ok("migração para pbkdf2 no login", auth.includes("!entry.pass.startsWith(\"pbkdf2$\")"));

@@ -1,4 +1,4 @@
-import React, { useState, useId } from "react";
+import React, { useState, useMemo, useId } from "react";
 import { useDiarias } from "@/contexts/operations/DiariasContext";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { useOperations } from "@/contexts/operations/OperationsContext";
@@ -18,7 +18,7 @@ import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 export const DiariasPage: React.FC = () => {
   const { records, addRecord, confirmRecord, deleteRecord } = useDiarias();
   const { canConfirmDaily, canDeleteDaily, can, role } = useAuth();
-  const { settings } = useOperations();
+  const { settings, workers } = useOperations();
   const defaultBase = toFixedInput(settings.defaultDaily);
   const defaultExtra = toFixedInput(20);
 
@@ -39,7 +39,7 @@ export const DiariasPage: React.FC = () => {
     collaboratorDoc: "",
     date: toLocalISODate(),
     shift: "diurno" as Shift,
-    sector: "Logística",
+    sector: "Produção",
     dailyBaseSecondary: defaultBase,
     dailyExtraSecondary: defaultExtra,
     notes: ""
@@ -65,8 +65,16 @@ export const DiariasPage: React.FC = () => {
   const confirmBaseInputId = `${baseId}-conf-base`;
   const confirmExtraInputId = `${baseId}-conf-extra`;
 
-  // Setores disponíveis
-  const sectors = ["Logística", "Atendimento", "Segurança Patrimonial", "Almoxarifado", "Transporte", "Limpeza & Conservação"];
+  // Setores disponíveis: união dos setores reais em uso (diárias + trabalhadores).
+  // Antes era uma lista fixa antiga que não continha setores usados na Portaria
+  // (ex.: "Produção"), tornando registros reais impossíveis de filtrar.
+  const sectors = useMemo(() => {
+    const set = new Set<string>();
+    records.forEach((r) => { if (r.sector && r.sector.trim()) set.add(r.sector.trim()); });
+    workers.forEach((w) => { if (w.sector && w.sector.trim()) set.add(w.sector.trim()); });
+    if (set.size === 0) set.add("Produção");
+    return [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [records, workers]);
 
   // Formata número para o input ("100.00") respeitando a configuração de diária padrão
   function toFixedInput(n: number) {
@@ -122,7 +130,7 @@ export const DiariasPage: React.FC = () => {
         collaboratorDoc: "",
         date: toLocalISODate(),
         shift: "diurno",
-        sector: "Logística",
+        sector: "Produção",
         dailyBaseSecondary: defaultBase,
         dailyExtraSecondary: defaultExtra,
         notes: ""

@@ -2282,8 +2282,8 @@ function BackupCard() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const handleExport = () => {
-    exportBackup();
+  const handleExport = async () => {
+    await exportBackup();
     if (user) addAuditLog(user, "Backup Exportado", "Backup completo dos dados exportado em JSON.", "info");
     toast.success("Backup exportado. Guarde o arquivo em local seguro (pendrive ou nuvem).");
   };
@@ -2310,7 +2310,7 @@ function BackupCard() {
       </p>
       <div className="flex flex-col sm:flex-row gap-3 mt-4">
         <button
-          onClick={handleExport}
+          onClick={() => { void handleExport(); }}
           className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground font-bold text-sm inline-flex items-center justify-center gap-2"
         >
           <Download className="w-4 h-4" /> Exportar backup (JSON)
