@@ -155,8 +155,11 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         </header>
 
         {mobileMenuOpen && (
-        <div style={{ zIndex: MOBILE_MENU_Z }} className="md:hidden fixed inset-x-0 bottom-0 top-[78px] bg-[#08241a] text-white overflow-y-auto sidebar-nav-scroll sidebar-scroll-custom overscroll-contain animate-in slide-in-from-top-2 fade-in pb-safe">
-          <div className="p-4 space-y-1">{navigation.map((item) => item.allowed && <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[44px] ${location === item.href ? "bg-[#169b43]" : "hover:bg-white/10"}`}><item.icon className="w-4 h-4" /><span>{item.name}</span></Link>)}<button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-[#ffb1b1] min-h-[44px]"><LogOut className="w-4 h-4" /><span>Sair do sistema</span></button></div>
+        <div style={{ zIndex: MOBILE_MENU_Z }} className="md:hidden fixed inset-x-0 bottom-0 top-[78px] bg-[#08241a] text-white flex flex-col animate-in slide-in-from-top-2 fade-in pb-safe">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sidebar-nav-scroll sidebar-scroll-custom p-4 space-y-1">{navigation.map((item) => item.allowed && <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[48px]  === item.href ? "bg-[#169b43]" : "hover:bg-white/10"}`}><item.icon className="w-4 h-4" /><span>{item.name}</span></Link>)}</div>
+          <div className="shrink-0 border-t border-white/10 bg-[#061a12] px-4 pt-2" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+            <button onClick={handleLogout} className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#d12d35] text-white text-sm font-bold active:brightness-90" style={{ minHeight: 52 }}><LogOut className="w-5 h-5" /><span>Sair do sistema</span></button>
+          </div>
         </div>
       )}
 
