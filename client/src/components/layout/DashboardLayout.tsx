@@ -10,6 +10,8 @@ import { toast } from "sonner";
 
 interface LayoutProps { children: React.ReactNode; }
 
+const MOBILE_MENU_Z = 9999;
+
 export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   const [location] = useLocation();
   const { user, role, logout, can } = useAuth();
@@ -79,6 +81,15 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const handleLogout = () => { logout(); toast.info("Sessão encerrada com segurança."); };
 
+  // No celular, o menu aberto trava o rolar do fundo (e restaura ao fechar).
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => { document.body.style.overflow = prev; };
+    }
+  }, [mobileMenuOpen]);
+
   // Troca da própria senha: disponível para qualquer usuário logado, sem precisar de admin.
   const { changeOwnPassword } = useAuth();
   const [pwdOpen, setPwdOpen] = useState(false);
@@ -137,13 +148,17 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <div className="flex-1 flex flex-col min-w-0">
         <header className="topbar-panel h-[78px] px-4 sm:px-7 flex items-center justify-between sticky top-0 z-40">
-          <div className="md:hidden"><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-xl bg-secondary text-foreground">{mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}</button></div>
+          <div className="md:hidden"><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-xl bg-secondary text-foreground min-h-[44px] min-w-[44px] flex items-center justify-center" aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}>{mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}</button></div>
           <div className="hidden md:flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-[#169b43] shadow-[0_0_0_4px_rgba(22,155,67,.12)]" /><span className="text-sm font-bold">WC Diárias <span className="text-[#169b43] dark:text-[#8be5a1]">V9.17 FINAL</span></span><span className="text-sm text-muted-foreground">/ Painel de controle</span></div>
           <div className="md:hidden"><Logo size="sm" /></div>
           <div className="flex items-center gap-3"><div className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-secondary border border-border text-xs font-semibold text-muted-foreground">{user?.unit}</div><button onClick={() => toast.info("Você não possui novas notificações.")} className="w-10 h-10 rounded-[13px] bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"><Bell className="w-[18px] h-[18px]" /></button><div className="hidden sm:flex items-center gap-2 text-sm font-bold"><div className="w-8 h-8 rounded-full bg-[#dff6e5] text-[#137336] flex items-center justify-center">{user?.name.charAt(0)}</div><span>{user?.name.split(" ")[0]}</span></div></div>
         </header>
 
-        {mobileMenuOpen && <div className="md:hidden bg-[#08241a] text-white p-4 space-y-1 z-30 shadow-xl max-h-[calc(100vh-78px)] overflow-y-auto sidebar-nav-scroll sidebar-scroll-custom">{navigation.map((item) => item.allowed && <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold ${location === item.href ? "bg-[#169b43]" : "hover:bg-white/10"}`}><item.icon className="w-4 h-4" /><span>{item.name}</span></Link>)}<button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-[#ffb1b1]"><LogOut className="w-4 h-4" /><span>Sair do sistema</span></button></div>}
+        {mobileMenuOpen && (
+        <div style={{ zIndex: MOBILE_MENU_Z }} className="md:hidden fixed inset-x-0 bottom-0 top-[78px] bg-[#08241a] text-white overflow-y-auto sidebar-nav-scroll sidebar-scroll-custom overscroll-contain animate-in slide-in-from-top-2 fade-in pb-safe">
+          <div className="p-4 space-y-1">{navigation.map((item) => item.allowed && <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[44px] ${location === item.href ? "bg-[#169b43]" : "hover:bg-white/10"}`}><item.icon className="w-4 h-4" /><span>{item.name}</span></Link>)}<button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-[#ffb1b1] min-h-[44px]"><LogOut className="w-4 h-4" /><span>Sair do sistema</span></button></div>
+        </div>
+      )}
 
         <main className="content-canvas flex-1 p-4 sm:p-6 lg:p-8"><div className="page-content max-w-[1400px] w-full mx-auto">{children}</div></main>
       </div>

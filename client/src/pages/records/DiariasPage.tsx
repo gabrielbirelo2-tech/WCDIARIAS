@@ -476,7 +476,7 @@ export const DiariasPage: React.FC = () => {
                     </label>
                     <input
                       id={baseValueId}
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       required
                       value={formData.dailyBaseSecondary}
@@ -491,7 +491,7 @@ export const DiariasPage: React.FC = () => {
                     </label>
                     <input
                       id={extraValueId}
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       value={formData.dailyExtraSecondary}
                       onChange={(e) => setFormData({ ...formData, dailyExtraSecondary: e.target.value })}
@@ -583,7 +583,7 @@ export const DiariasPage: React.FC = () => {
                     </label>
                     <input
                       id={confirmBaseInputId}
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       value={confirmBase}
                       onChange={(e) => setConfirmBase(e.target.value)}
@@ -597,7 +597,7 @@ export const DiariasPage: React.FC = () => {
                     </label>
                     <input
                       id={confirmExtraInputId}
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       value={confirmExtra}
                       onChange={(e) => setConfirmExtra(e.target.value)}

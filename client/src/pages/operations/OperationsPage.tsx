@@ -656,7 +656,7 @@ function Gate() {
                 <label className="text-xs font-bold">
                   Diária padrão
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     value={newWorker.daily}
                     onChange={e =>
@@ -668,7 +668,7 @@ function Gate() {
                 <label className="text-xs font-bold">
                   Hora extra
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     value={newWorker.overtimeHourly}
                     onChange={e =>
@@ -725,7 +725,7 @@ function Gate() {
                         <label className="text-xs font-bold">
                           Diária base
                           <input
-                            type="number"
+                            type="number" inputMode="decimal"
                             min="0"
                             value={value}
                             onChange={e => setValue(e.target.value)}
@@ -735,7 +735,7 @@ function Gate() {
                         <label className="text-xs font-bold">
                           Extra
                           <input
-                            type="number"
+                            type="number" inputMode="decimal"
                             min="0"
                             value={extra}
                             onChange={e => setExtra(e.target.value)}
@@ -1168,7 +1168,7 @@ function Calendar() {
             className="p-2.5 border rounded-xl bg-background"
           />
           <input
-            type="number"
+            type="number" inputMode="decimal"
             value={1}
             readOnly
             className="p-2.5 border rounded-xl bg-background"
@@ -2463,7 +2463,7 @@ function Settings() {
             <label className="text-xs font-bold">
               Tolerância (min)
               <input
-                type="number"
+                type="number" inputMode="decimal"
                 value={s.overtimeTolerance}
                 onChange={e =>
                   setS({ ...s, overtimeTolerance: Number(e.target.value) })
@@ -2489,7 +2489,7 @@ function Settings() {
             <label className="text-xs font-bold">
               Alerta de hora extra (min)
               <input
-                type="number"
+                type="number" inputMode="decimal"
                 value={s.overtimeAlertMinutes}
                 onChange={e =>
                   setS({ ...s, overtimeAlertMinutes: Number(e.target.value) })
@@ -2500,7 +2500,7 @@ function Settings() {
             <label className="text-xs font-bold">
               Jornada longa acima de (h)
               <input
-                type="number"
+                type="number" inputMode="decimal"
                 value={s.longShiftHours}
                 onChange={e =>
                   setS({ ...s, longShiftHours: Number(e.target.value) })

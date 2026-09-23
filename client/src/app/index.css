@@ -280,6 +280,32 @@
   .dashboard-shell .sidebar-nav-scroll::-webkit-scrollbar { width: 7px; }
 }
 
+/* ===== MOBILE (iPhone / Android) — respiro com notch/safe-area ===== */
+@supports (padding: env(safe-area-inset-top)) {
+  @media (max-width: 767px) {
+    .dashboard-shell .topbar-panel { padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: 1rem; height: auto; min-height: 78px; }
+    .dashboard-shell .content-canvas { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+  }
+}
+
+/* Modais: colados à borda em telas baixas, com safe-area também aqui */
+@media (max-width: 640px) {
+  .dashboard-shell .fixed.inset-0 { padding: 0.75rem; align-items: stretch; }
+  .dashboard-shell .fixed.inset-0 > div { max-height: calc(100dvh - 1.5rem - env(safe-area-inset-bottom, 0px)); }
+  .dashboard-shell .fixed.inset-0 > div { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+}
+
+/* Tabelas largas rolam horizontalmente com recorte visual claro em vez de estourar a tela */
+@media (max-width: 767px) {
+  .dashboard-shell .page-content table { min-width: 640px; }
+}
+.dashboard-shell .page-content .overflow-x-auto { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+
+/* Respiro extra acima da barra do iPhone nos painéis que encostam no rodapé */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+}
+
 /* Polimento geral: foco visível, toque confortável e melhor leitura no celular. */
 .dashboard-shell button:focus-visible,
 .dashboard-shell input:focus-visible,
@@ -290,8 +316,9 @@
 }
 .dashboard-shell button:disabled { cursor: not-allowed; }
 @media (max-width: 767px) {
-  .dashboard-shell button { min-height: 40px; }
-  .dashboard-shell input, .dashboard-shell select, .dashboard-shell textarea { min-height: 42px; font-size: 16px; }
+  .dashboard-shell button { min-height: 44px; }
+  .dashboard-shell a.nav-link { min-height: 44px; }
+  .dashboard-shell input, .dashboard-shell select, .dashboard-shell textarea { min-height: 44px; font-size: 16px; }
   .dashboard-shell .page-content { overflow-x: hidden; }
   .dashboard-shell table { font-size: 12px; }
 }

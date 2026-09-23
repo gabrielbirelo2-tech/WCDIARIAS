@@ -107,7 +107,7 @@ export const CorrecoesPage: React.FC = () => {
         <div className="space-y-1">
           <p className="font-bold">Regra de Correção V9.16 Preservada:</p>
           <p>
-            Qualquer alteração em diárias exige justificativa formal e recalcula automaticamente o valor total (<code className="font-mono bg-amber-500/20 px-1 py-0.5 rounded">dailyBaseSecondary + dailyExtraSecondary</code>). O registro é reencaminhado para aprovação com histórico preservado.
+            Qualquer alteração em diárias exige justificativa formal e recalcula automaticamente o valor total (base secundária + adicional secundário). O registro é reencaminhado para aprovação com histórico preservado.
           </p>
         </div>
       </div>
@@ -228,7 +228,7 @@ export const CorrecoesPage: React.FC = () => {
                   </label>
                   <input
                     id={baseCorrInputId}
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     required
                     value={corrBase}
@@ -243,7 +243,7 @@ export const CorrecoesPage: React.FC = () => {
                   </label>
                   <input
                     id={extraCorrInputId}
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     required
                     value={corrExtra}
