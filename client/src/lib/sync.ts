@@ -1,6 +1,6 @@
 import { apiFetch, serverHealth } from "./api";
 import type { Worker, Plan, Payment, Holiday, CompanySettings } from "@/contexts/operations/OperationsContext";
-import type { DailyRecord } from "@/types";
+import type { DailyRecord, ActivityLog } from "@/types";
 
 /**
  * Sincronização total com o servidor central.
@@ -106,6 +106,36 @@ async function doPush(patch: PendingBatch): Promise<void> {
     jobs.push(apiFetch("DELETE", `/api/sync/holidays/${encodeURIComponent(id)}`));
   }
   await Promise.all(jobs);
+}
+
+/** Envia um log de auditoria ao servidor (fire-and-forget; silencioso se offline). */
+export async function pushAuditLog(entry: Omit<ActivityLog, "id" | "timestamp">): Promise<void> {
+  if (!(await serverHealth())) return;
+  try {
+    await apiFetch("POST", "/api/audit", {
+      userName: entry.userName, action: entry.action, details: entry.details, type: entry.type,
+    });
+  } catch { /* auditoria não deve quebrar o fluxo do app */ }
+}
+
+/** Puxa os últimos logs do servidor (histórico coletivo de todos os aparelhos). */
+export async function pullAuditLogs(limit = 300): Promise<ActivityLog[] | null> {
+  if (!(await serverHealth())) return null;
+  try {
+    const res = await apiFetch<{ logs: { id: number; timestamp: string; userName: string; action: string; details: string; type: string }[] }>(
+      "GET", `/api/audit?limit=${Math.min(Math.max(limit, 1), 500)}`,
+    );
+    return res.logs.map((l) => ({
+      id: `SRV-${l.id}`,
+      timestamp: l.timestamp,
+      userName: l.userName,
+      action: l.action,
+      details: l.details,
+      type: (l.type as ActivityLog["type"]) || "info",
+    }));
+  } catch {
+    return null;
+  }
 }
 
 export async function pullSync(): Promise<ServerState | null> {

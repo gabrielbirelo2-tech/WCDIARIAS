@@ -70,3 +70,40 @@ authModule.post("/logout", requireAuth, (_req, res) => {
   // Token é stateless; o cliente apenas descarta. Endpoint para simetria.
   res.json({ ok: true });
 });
+
+// POST /change-own-password — usuário logado troca a própria senha (exige a atual).
+authModule.post("/change-own-password", requireAuth, async (req, res) => {
+  const auth = (req as AuthedRequest).auth!;
+  const b = (req.body ?? {}) as { current?: string; next?: string };
+  const current = String(b.current ?? "");
+  const next = String(b.next ?? "");
+  if (!current || !next) {
+    res.status(400).json({ error: "Informe a senha atual e a nova senha." });
+    return;
+  }
+  if (next.length < 6) {
+    res.status(400).json({ error: "A nova senha deve ter pelo menos 6 caracteres." });
+    return;
+  }
+  if (next === current) {
+    res.status(400).json({ error: "A nova senha deve ser diferente da atual." });
+    return;
+  }
+  try {
+    const r = await pool.query("SELECT pass_hash FROM users WHERE username = $1", [auth.username]);
+    const row = r.rows[0];
+    if (!row || !verifyPassword(row.pass_hash, current)) {
+      res.status(401).json({ error: "A senha atual está incorreta." });
+      return;
+    }
+    await pool.query("UPDATE users SET pass_hash = $1 WHERE username = $2", [hashPassword(next), auth.username]);
+    await pool.query(
+      "INSERT INTO audit_logs (user_name, action, details, type) VALUES ($1,$2,$3,$4)",
+      [auth.username, "Senha Alterada", `${auth.username} alterou a própria senha.`, "warning"],
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("[auth/change-own-password]", (e as Error).message);
+    res.status(500).json({ error: "Erro ao trocar a senha." });
+  }
+});

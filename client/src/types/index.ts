@@ -442,5 +442,8 @@ export async function addAuditLog(
 
   const logs = await getStoredLogs();
   await saveStoredLogs([log, ...logs].slice(0, 2000));
+  // Espelha o log no servidor central (histórico coletivo de todos os aparelhos).
+  // Import dinâmico evita dependência circular (sync importa tipos daqui).
+  void import("@/lib/sync").then((m) => m.pushAuditLog({ userName: log.userName, action: log.action, details: log.details, type: log.type }));
   return log;
 }

@@ -1,9 +1,31 @@
 import { Router } from "express";
 import { pool } from "../../db/pool.js";
-import { requireAuth, requireRole } from "../../http/middleware.js";
+import { requireAuth, requireRole, type AuthedRequest } from "../../http/middleware.js";
 
 export const auditModule = Router();
 auditModule.use(requireAuth, requireRole("gerente"));
+
+// POST — registra um log vindo de qualquer usuário autenticado (fire-and-forget do cliente).
+auditModule.post("/", async (req, res) => {
+  const auth = (req as AuthedRequest).auth!;
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const cut = (v: unknown, n: number): string => String(v ?? "").slice(0, n);
+  try {
+    await pool.query(
+      "INSERT INTO audit_logs (user_name, action, details, type) VALUES ($1,$2,$3,$4)",
+      [
+        cut(b.userName, 120) || auth.username,
+        cut(b.action, 120),
+        cut(b.details, 500),
+        ["info", "success", "warning", "danger"].includes(b.type as string) ? b.type : "info",
+      ],
+    );
+    res.status(201).json({ ok: true });
+  } catch (e) {
+    console.error("[audit/create]", (e as Error).message);
+    res.status(500).json({ error: "Erro ao registrar log." });
+  }
+});
 
 auditModule.get("/", async (req, res) => {
   const { limit, before } = req.query as Record<string, string | undefined>;

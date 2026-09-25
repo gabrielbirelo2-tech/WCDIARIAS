@@ -335,6 +335,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (target.user.role === "admin" && nextRole !== "admin" && users.filter((u) => u.user.role === "admin" && u.user.active !== false).length <= 1) return { success: false, message: "Mantenha pelo menos um administrador ativo." };
     if (data.password !== undefined && data.password.length < 6) return { success: false, message: "A nova senha deve ter pelo menos 6 caracteres." };
     const hashed = data.password !== undefined ? await hashPassword(data.password) : undefined;
+    // Sincroniza a edição no servidor central (best-effort; offline continua local).
+    if (await serverHealth()) {
+      try {
+        await apiFetch("PATCH", `/api/users/${encodeURIComponent(username)}`, {
+          ...(data.name !== undefined ? { name: data.name.trim() } : {}),
+          ...(data.role !== undefined ? { role: nextRole } : {}),
+          ...(data.unit !== undefined ? { unit: data.unit.trim() } : {}),
+          ...(data.password !== undefined ? { password: data.password } : {}),
+          ...(data.permissions !== undefined ? { permissions: rolePermissions(nextRole, data.permissions) } : {}),
+        });
+      } catch { /* segue local */ }
+    }
     setUsers((prev) => prev.map((entry) => entry.user.username.toLowerCase() !== key ? entry : {
       ...entry,
       pass: hashed !== undefined ? hashed : entry.pass,
@@ -353,6 +365,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const key = user.username.toLowerCase();
     const entry = users.find((u) => u.user.username.toLowerCase() === key);
     if (!entry) return { success: false, message: "Usuário não encontrado." };
+    // Servidor central primeiro: a senha nova vale em todos os aparelhos na hora.
+    if (await serverHealth()) {
+      try {
+        await apiFetch("POST", "/api/auth/change-own-password", { current: current.trim(), next: next.trim() });
+        addAuditLog(user, "Senha Alterada", `${user.name} alterou a própria senha (servidor central).`, "warning");
+        return { success: true, message: "Senha alterada com sucesso." };
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 400 || e.status === 401)) return { success: false, message: e.message };
+        // outros erros: cai no fluxo local abaixo
+      }
+    }
     if (!(await verifyPassword(entry.pass, current.trim()))) return { success: false, message: "A senha atual está incorreta." };
     if (next.trim().length < 6) return { success: false, message: "A nova senha deve ter pelo menos 6 caracteres." };
     if (next.trim() === current.trim()) return { success: false, message: "A nova senha deve ser diferente da atual." };
@@ -370,6 +393,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (user?.username.toLowerCase() === key) return { success: false, message: "Você não pode desativar o próprio usuário." };
     if (target.user.role === "admin" && target.user.active !== false && users.filter((u) => u.user.role === "admin" && u.user.active !== false).length <= 1) return { success: false, message: "Não é possível desativar o único administrador ativo." };
     const active = target.user.active === false;
+    // Sincroniza ativar/desativar no servidor central (best-effort).
+    void (async () => {
+      if (await serverHealth()) {
+        try { await apiFetch("PATCH", `/api/users/${encodeURIComponent(username)}`, { active }); } catch { /* segue local */ }
+      }
+    })();
     setUsers((prev) => prev.map((entry) => entry.user.username.toLowerCase() === key ? { ...entry, user: { ...entry.user, active } } : entry));
     if (user) addAuditLog(user, active ? "Usuário Ativado" : "Usuário Desativado", `Usuário ${target.user.username} foi ${active ? "ativado" : "desativado"}.`, active ? "success" : "warning");
     return { success: true, message: `Usuário ${active ? "ativado" : "desativado"} com sucesso.` };

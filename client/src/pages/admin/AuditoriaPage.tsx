@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useId } from "react";
 import { getStoredLogs, ActivityLog } from "@/types";
+import { pullAuditLogs } from "@/lib/sync";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { ShieldCheck, History, Search, Download, Filter } from "lucide-react";
 import { toast } from "sonner";
@@ -11,8 +12,13 @@ export const AuditoriaPage: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const stored = await getStoredLogs();
-      if (!cancelled) setLogs(stored);
+      // Histórico coletivo: logs do servidor central + logs locais deste aparelho, mesclados.
+      const [stored, remote] = await Promise.all([getStoredLogs(), pullAuditLogs(300)]);
+      if (cancelled) return;
+      const byId = new Map<string, ActivityLog>();
+      (remote ?? []).forEach((l) => byId.set(l.id, l));
+      stored.forEach((l) => { if (!byId.has(l.id)) byId.set(l.id, l); });
+      setLogs([...byId.values()].sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1)));
     })();
     return () => { cancelled = true; };
   }, []);
