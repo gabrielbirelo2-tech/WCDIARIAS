@@ -25,6 +25,18 @@ export function getApiBase(): string {
   return envApiUrl() || "/api";
 }
 
+function buildApiUrl(path: string): string {
+  const base = getApiBase().replace(/\/+$/, "");
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+
+  // As chamadas legadas já incluem /api; evita /api/api/... quando a base é /api.
+  if (base.endsWith("/api") && (normalizedPath === "/api" || normalizedPath.startsWith("/api/"))) {
+    return `${base}${normalizedPath.slice(4)}`;
+  }
+
+  return `${base}${normalizedPath}`;
+}
+
 export function getApiToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY);
@@ -47,7 +59,7 @@ export async function apiFetch<T>(method: string, path: string, body?: unknown, 
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const token = getApiToken();
-    const res = await fetch(`${getApiBase()}${path}`, {
+    const res = await fetch(buildApiUrl(path), {
       method,
       headers: {
         "Content-Type": "application/json",
@@ -71,7 +83,7 @@ export async function serverHealth(): Promise<boolean> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2500);
-    const res = await fetch(`${getApiBase()}/health`, { signal: controller.signal });
+    const res = await fetch(buildApiUrl("/health"), { signal: controller.signal });
     clearTimeout(timer);
     lastProbe = { at: Date.now(), up: res.ok };
   } catch {
