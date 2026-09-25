@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { addAuditLog, canAction, readStoredSigned, writeStoredSigned } from "@/types";
 import { sanitizeSettings, sanitizeWorker, sanitizePlan, sanitizePayment, sanitizeHoliday } from "@/lib/security";
+import { pullSync, pushSync } from "@/lib/sync";
 import { useAuth } from "../auth/AuthContext";
 import { toast } from "sonner";
 
@@ -63,7 +64,42 @@ export const OperationsProvider:React.FC<{children:ReactNode}> = ({children}) =>
   const {user, can}=useAuth(); const [state,setState]=useState(defaults);
   const loadedRef = React.useRef(false);
   useEffect(()=>{ let cancelled=false; load().then(v=>{ if(!cancelled){ loadedRef.current=true; setState({...v}); } }); return ()=>{cancelled=true}; },[]);
-  useEffect(()=>{ if(!loadedRef.current) return; try{ writeStoredSigned(KEY,state) }catch{toast.error("Não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). As alterações podem se perder ao fechar a página.")} },[state]);
+
+  // ---------- Sincronização com o servidor central ----------
+  // Pull: traz tudo do servidor e mescla por id (registros só-locais são preservados).
+  const pull = React.useCallback(async () => {
+    const remote = await pullSync();
+    if (!remote) return;
+    setState((s) => {
+      const merge = <T extends { id: string }>(local: T[], serverArr: T[]): T[] => {
+        const byId = new Map<string, T>();
+        serverArr.forEach((x) => byId.set(x.id, x));
+        local.forEach((x) => { if (!byId.has(x.id)) byId.set(x.id, x); });
+        return [...byId.values()];
+      };
+      return {
+        ...s,
+        workers: merge(s.workers, remote.workers),
+        plans: merge(s.plans, remote.plans),
+        payments: merge(s.payments, remote.payments),
+        holidays: merge(s.holidays, remote.holidays),
+        settings: remote.settings ?? s.settings,
+      };
+    });
+  }, []);
+  React.useEffect(() => { void pull(); }, [pull]);
+  React.useEffect(() => {
+    const id = window.setInterval(() => { void pull(); }, 30000);
+    const onOnline = () => { void pull(); };
+    window.addEventListener("online", onOnline);
+    return () => { window.clearInterval(id); window.removeEventListener("online", onOnline); };
+  }, [pull]);
+
+  useEffect(()=>{ if(!loadedRef.current) return; try{ writeStoredSigned(KEY,state) }catch{toast.error("Não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). As alterações podem se perder ao fechar a página.")}
+    // Push com debounce: 1,5s após cada mudança, envia o estado ao servidor.
+    const t = window.setTimeout(() => { void pushSync({ workers: state.workers, plans: state.plans, payments: state.payments, holidays: state.holidays, settings: state.settings }); }, 1500);
+    return () => { window.clearTimeout(t); };
+  },[state]);
   const addWorker=(data:Omit<Worker,"id"|"code"|"createdAt">)=>{
     if(!user || !canAction(user, "workers", "create")) return {success:false,message:"Você não possui permissão para cadastrar trabalhadores."};
     const cpf=clean(data.cpf); if(!data.name.trim()) return {success:false,message:"Informe o nome do trabalhador."};

@@ -81,7 +81,8 @@ recordsModule.post("/", requireRole("porteiro", "gerente"), async (req, res) => 
   const base = Number(b.dailyBaseSecondary || 0);
   const extra = Number(b.dailyExtraSecondary || 0);
   const clientTotal = Number(b.totalValue || base + extra);
-  const id = `r_${crypto.randomUUID()}`;
+  // Sincronização: o cliente gera o ID — respeita para manter identidade entre aparelhos.
+  const id = /^[-a-zA-Z0-9_]{3,64}$/.test(String(b.id || "")) ? String(b.id) : `r_${crypto.randomUUID()}`;
 
   try {
     const r = await pool.query(
@@ -119,20 +120,29 @@ recordsModule.patch("/:id", requireRole("porteiro", "gerente", "financeiro"), as
   try {
     const r = await pool.query(
       `UPDATE records SET
-         notes = COALESCE($2, notes),
-         presence = COALESCE($3, presence),
-         exit_at = CASE WHEN $4::text IS NOT NULL THEN $4::timestamptz ELSE exit_at END,
-         overtime_minutes = COALESCE($5, overtime_minutes),
-         overtime_value = COALESCE($6, overtime_value),
-         total_value = COALESCE($7, total_value)
+         daily_base_secondary = COALESCE($2, daily_base_secondary),
+         daily_extra_secondary = COALESCE($3, daily_extra_secondary),
+         total_value = COALESCE($4, total_value),
+         notes = COALESCE($5, notes),
+         correction_reason = COALESCE($6, correction_reason),
+         status = COALESCE($7, status),
+         presence = COALESCE($8, presence),
+         exit_at = CASE WHEN $9::text IS NOT NULL THEN $9::timestamptz ELSE exit_at END,
+         overtime_minutes = COALESCE($10, overtime_minutes),
+         overtime_value = COALESCE($11, overtime_value)
        WHERE id = $1
        RETURNING *`,
       [
         req.params.id,
-        str2(b.notes), str2(b.presence), str2(b.exitAt),
+        b.dailyBaseSecondary !== undefined ? Number(b.dailyBaseSecondary) : null,
+        b.dailyExtraSecondary !== undefined ? Number(b.dailyExtraSecondary) : null,
+        b.totalValue !== undefined ? Number(b.totalValue) : null,
+        str2(b.notes),
+        str2(b.correctionReason),
+        STATUS.includes(b.status as Status) ? b.status : null,
+        str2(b.presence), str2(b.exitAt),
         b.overtimeMinutes !== undefined ? Math.round(Number(b.overtimeMinutes)) : null,
         b.overtimeValue !== undefined ? Number(b.overtimeValue) : null,
-        b.totalValue !== undefined ? Number(b.totalValue) : null,
       ],
     );
     if (r.rowCount === 0) {
@@ -212,6 +222,26 @@ recordsModule.post("/:id/cancel", requireRole("gerente"), async (req, res) => {
   } catch (e) {
     console.error("[records/cancel]", (e as Error).message);
     res.status(500).json({ error: "Erro ao cancelar diária." });
+  }
+});
+
+// DELETE /:id — soft delete (remove do fluxo, preserva o histórico no banco)
+recordsModule.delete("/:id", requireRole("gerente"), async (req, res) => {
+  const auth = (req as AuthedRequest).auth!;
+  try {
+    const r = await pool.query(
+      `UPDATE records SET status = 'cancelada' WHERE id = $1 AND status <> 'cancelada' RETURNING id`,
+      [req.params.id],
+    );
+    if (r.rowCount === 0) {
+      res.status(404).json({ error: "Diária não encontrada ou já cancelada." });
+      return;
+    }
+    await logAudit(auth.username, "Exclusão de Diária", `Diária ${req.params.id} cancelada/excluída.`, "danger");
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("[records/delete]", (e as Error).message);
+    res.status(500).json({ error: "Erro ao excluir diária." });
   }
 });
 

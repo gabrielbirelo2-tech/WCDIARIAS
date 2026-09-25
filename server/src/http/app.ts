@@ -7,6 +7,7 @@ import { recordsModule } from "../modules/records/records.routes.js";
 import { operationsModule } from "../modules/operations/operations.routes.js";
 import { paymentsModule } from "../modules/payments/payments.routes.js";
 import { auditModule } from "../modules/audit/audit.routes.js";
+import { syncModule } from "../modules/sync/sync.routes.js";
 import { closePool } from "../db/pool.js";
 
 export function createApp(): Express {
@@ -44,6 +45,7 @@ export function createApp(): Express {
   app.use("/api/operations", operationsModule);
   app.use("/api/payments", paymentsModule);
   app.use("/api/audit", auditModule);
+  app.use("/api/sync", syncModule);
 
   // 404 JSON
   app.use((_req, res) => res.status(404).json({ error: "Rota não encontrada." }));

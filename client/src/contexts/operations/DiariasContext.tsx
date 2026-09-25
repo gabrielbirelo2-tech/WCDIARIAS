@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, ReactNod
 import { DailyRecord, getStoredRecords, saveStoredRecords, addAuditLog, User, canAction } from "@/types";
 import { useAuth } from "../auth/AuthContext";
 import { useOperations } from "./OperationsContext";
+import { pullSync, pushSync } from "@/lib/sync";
 
 interface DiariasContextType {
   records: DailyRecord[];
@@ -50,7 +51,29 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
   useEffect(() => {
     if (!loadedRef.current) return;
     saveStoredRecords(records);
+    // Push com debounce: envia diárias ao servidor 1,5s após cada mudança.
+    const t = window.setTimeout(() => { void pushSync({ records }); }, 1500);
+    return () => { window.clearTimeout(t); };
   }, [records]);
+
+  // Pull de diárias: traz o servidor e mescla por id (preserva registros só-locais).
+  const pull = React.useCallback(async () => {
+    const remote = await pullSync();
+    if (!remote) return;
+    setRecords((prev) => {
+      const byId = new Map<string, DailyRecord>();
+      remote.records.forEach((r) => byId.set(r.id, r));
+      prev.forEach((r) => { if (!byId.has(r.id)) byId.set(r.id, r); });
+      return [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    });
+  }, []);
+  React.useEffect(() => { void pull(); }, [pull]);
+  React.useEffect(() => {
+    const id = window.setInterval(() => { void pull(); }, 30000);
+    const onOnline = () => { void pull(); };
+    window.addEventListener("online", onOnline);
+    return () => { window.clearInterval(id); window.removeEventListener("online", onOnline); };
+  }, [pull]);
 
   const refreshRecords = () => {
     setRecords((prev) => [...prev]);
@@ -268,6 +291,9 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
     if (!target) {
       return { success: false, message: "Registro não encontrado." };
     }
+
+    // Sincroniza a exclusão (cancelamento) no servidor; local remove imediatamente.
+    void import("@/lib/sync").then((m) => m.pushRecordDeletion(id));
 
     const updated = records.filter((r) => r.id !== id);
     setRecords((prev) => prev.filter((r) => r.id !== id));

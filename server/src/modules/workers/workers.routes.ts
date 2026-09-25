@@ -38,8 +38,9 @@ workersModule.post("/", requireRole("gerente", "porteiro"), async (req, res) => 
     return;
   }
   try {
-    const code = await nextWorkerCode();
-    const id = `w_${crypto.randomUUID()}`;
+    // Quando o cliente sincroniza, ele traz id/código próprios — respeita para manter identidade entre aparelhos.
+    const code = /^[A-Z0-9]{2,10}$/.test(String(b.code || "")) ? String(b.code) : await nextWorkerCode();
+    const id = /^[-a-zA-Z0-9_]{3,64}$/.test(String(b.id || "")) ? String(b.id) : `w_${crypto.randomUUID()}`;
     await pool.query(
       `INSERT INTO workers (id, code, name, cpf, phone, area, sector, job, daily, overtime_hourly,
                             pix, pix_type, bank, pix_holder, active, notes)
