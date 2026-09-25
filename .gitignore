@@ -119,5 +119,8 @@ client/public/__manus__/version.json
 .freebuff/
 wc-diarias-backup-*.json
 
+# Script local de desenvolvimento (Windows) do servidor
+server/restart.ps1
+
 # Local Netlify folder
 .netlify

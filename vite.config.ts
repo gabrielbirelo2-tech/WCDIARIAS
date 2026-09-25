@@ -14,6 +14,16 @@ export default defineConfig({
   },
   envDir: ROOT,
   root: path.resolve(ROOT, "client"),
+  // Em desenvolvimento, encaminha /api para o monólito (Express + PostgreSQL).
+  server: {
+    proxy: {
+      "/api": {
+        target: process.env.VITE_API_URL || "http://localhost:8082",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api/, "/api"),
+      },
+    },
+  },
   build: {
     outDir: path.resolve(ROOT, "dist/public"),
     emptyOutDir: true,

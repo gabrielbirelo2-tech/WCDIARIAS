@@ -9,6 +9,7 @@ import {
   sanitizeUser,
 } from "@/lib/security";
 import { toast } from "sonner";
+import { apiFetch, setApiToken, serverHealth, ApiError } from "@/lib/api";
 
 /** Minutos de inatividade antes do logout automático (sessões ficam abertas em PCs compartilhados). */
 export const INACTIVITY_TIMEOUT_MIN = 30;
@@ -204,6 +205,34 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const min = Math.ceil(rate.retryInSeconds / 60);
       return { success: false, message: `Muitas tentativas de acesso. Aguarde ${min} minuto(s) e tente novamente.` };
     }
+    // 1) Servidor central primeiro: um único cadastro vale em todos os dispositivos.
+    if (await serverHealth()) {
+      try {
+        const res = await apiFetch<{ token: string; user: User }>("POST", "/api/auth/login", { username: cleanUser, pass: cleanPass });
+        setApiToken(res.token);
+        const serverEntry: UserCredential = {
+          user: {
+            ...res.user,
+            permissions: rolePermissions(res.user.role, res.user.permissions && res.user.permissions.length ? res.user.permissions : undefined),
+            active: res.user.active !== false,
+          },
+          pass: "server-managed",
+        };
+        setUsers((prev) => [...prev.filter((u) => u.user.username.toLowerCase() !== cleanUser), serverEntry]);
+        const activeUser = { ...serverEntry.user, active: true };
+        setUser(activeUser);
+        setRememberedUser(serverEntry.user);
+        addAuditLog(activeUser, "Login Efetuado", `Usuário ${activeUser.name} iniciou sessão (servidor central) com perfil ${activeUser.role.toUpperCase()}.`, "success");
+        return { success: true, message: `Bem-vindo(a), ${activeUser.name}!` };
+      } catch (e) {
+        // 401 do servidor: credenciais recusadas — cai no cadastro local (usuários
+        // criados antes do servidor central continuam válidos neste dispositivo).
+        if (e instanceof ApiError && e.status === 429) {
+          return { success: false, message: e.message };
+        }
+      }
+    }
+    // 2) Cadastro local (offline) — comportamento clássico.
     const entry = users.find((u) => u.user.username.toLowerCase() === cleanUser);
     if (!entry) return { success: false, message: "Usuário não encontrado no sistema WC Diárias." };
     if (entry.user.active === false) return { success: false, message: "Este usuário está desativado. Procure um administrador." };
@@ -228,6 +257,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const logout = () => {
     if (user) addAuditLog(user, "Logout Efetuado", `Sessão encerrada com segurança por ${user.name}.`, "info");
+    setApiToken(null);
     setUser(null);
   };
 
@@ -246,6 +276,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return null;
     });
     setRememberedUser(null);
+    setApiToken(null);
     clearSession();
   }, []);
 
@@ -275,8 +306,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (users.some((u) => u.user.username.toLowerCase() === username)) return { success: false, message: "Este nome de usuário já está cadastrado." };
     const newUser: User = { username, name: data.name.trim(), role: data.role, unit: data.unit.trim() || "Unidade Principal", permissions: rolePermissions(data.role, data.permissions), active: true };
     const hashed = await hashPassword(data.password);
-    setUsers((prev) => [...prev, { user: newUser, pass: hashed }]);
-    if (user) addAuditLog(user, "Usuário Criado", `Usuário ${newUser.username} criado com perfil ${newUser.role}.`, "success");
+    // Servidor central primeiro: o usuário nasce valendo em todos os dispositivos.
+    let serverOk = false;
+    if (await serverHealth()) {
+      try {
+        await apiFetch("POST", "/api/users", {
+          username, name: newUser.name, role: newUser.role, unit: newUser.unit,
+          password: data.password, permissions: newUser.permissions,
+        });
+        serverOk = true;
+      } catch { /* segue local */ }
+    }
+    if (!serverOk) {
+      setUsers((prev) => [...prev, { user: newUser, pass: hashed }]);
+    } else {
+      setUsers((prev) => [...prev, { user: newUser, pass: "server-managed" }]);
+    }
+    if (user) addAuditLog(user, "Usuário Criado", `Usuário ${newUser.username} criado com perfil ${newUser.role}${serverOk ? " (servidor central)" : " (local)"}.`, "success");
     return { success: true, message: `Usuário ${newUser.name} criado com sucesso.` };
   };
 
