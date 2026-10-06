@@ -58,6 +58,7 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   // Pull de diárias: traz o servidor e mescla por id (preserva registros só-locais).
   const pull = React.useCallback(async () => {
+    if (!user) return; // Sem sessão: não puxa (evita 401s no console).
     const remote = await pullSync();
     if (!remote) return;
     setRecords((prev) => {
@@ -66,7 +67,7 @@ export const DiariasProvider: React.FC<{ children: ReactNode }> = ({ children })
       prev.forEach((r) => { if (!byId.has(r.id)) byId.set(r.id, r); });
       return [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     });
-  }, []);
+  }, [user]);
   React.useEffect(() => { void pull(); }, [pull]);
   React.useEffect(() => {
     const id = window.setInterval(() => { void pull(); }, 30000);

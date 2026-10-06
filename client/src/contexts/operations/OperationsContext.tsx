@@ -68,6 +68,7 @@ export const OperationsProvider:React.FC<{children:ReactNode}> = ({children}) =>
   // ---------- Sincronização com o servidor central ----------
   // Pull: traz tudo do servidor e mescla por id (registros só-locais são preservados).
   const pull = React.useCallback(async () => {
+    if (!user) return; // Sem sessão: não puxa (evita 401s no console).
     const remote = await pullSync();
     if (!remote) return;
     setState((s) => {
@@ -86,7 +87,7 @@ export const OperationsProvider:React.FC<{children:ReactNode}> = ({children}) =>
         settings: remote.settings ?? s.settings,
       };
     });
-  }, []);
+  }, [user]);
   React.useEffect(() => { void pull(); }, [pull]);
   React.useEffect(() => {
     const id = window.setInterval(() => { void pull(); }, 30000);

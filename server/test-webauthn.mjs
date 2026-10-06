@@ -51,13 +51,20 @@ const reg2 = await api("POST", "/api/webauthn/register/verify", { credential: fa
 check("verificação com credencial falsa recusada (400)", reg1.status === 400, JSON.stringify(reg1.json));
 check("desafio de uso único (2ª tentativa: expirado)", reg2.status === 400 && /expirado/i.test(String(reg2.json?.error)), JSON.stringify(reg2.json));
 
-// ---- 4. Login biométrico: sem biometria não vaza existência; verify sem dados: 400
+// ---- 4. Login biométrico: desafio só para quem tem biometria; verify sem dados: 400
+// O estado do banco varia (o admin pode já ter biometria vinculada neste aparelho).
+// Contrato de segurança: SEM biometria → 404 sem desafio; COM biometria → desafio
+// restrito às credenciais do usuário (allowCredentials).
 const adminOpts = await api("POST", "/api/webauthn/login/options", { username: "admin" });
-check("admin sem biometria: 404 (desafio só p/ quem cadastrou)", adminOpts.status === 404, JSON.stringify(adminOpts.json));
+const adminSemBio = adminOpts.status === 404 && !adminOpts.json?.challenge;
+const adminComBio = adminOpts.status === 200 && !!adminOpts.json?.challenge && Array.isArray(adminOpts.json?.allowCredentials) && adminOpts.json.allowCredentials.length > 0;
+check("login/options: desafio só p/ quem tem biometria (404 ou allowCredentials)", adminSemBio || adminComBio, JSON.stringify(adminOpts.json).slice(0, 160));
 const verifyVazio = await api("POST", "/api/webauthn/login/verify", {});
 check("login/verify sem dados: 400", verifyVazio.status === 400);
 const verifyFake = await api("POST", "/api/webauthn/login/verify", { username: "admin", credential: fakeCred });
-check("login/verify sem desafio prévio: 400 (expirado)", verifyFake.status === 400, JSON.stringify(verifyFake.json));
+// Contrato: credencial falsa NUNCA autentica — 400 (sem desafio prévio) ou 401
+// (credencial não reconhecida quando o usuário já tem biometria real).
+check("login/verify com credencial falsa: rejeitado (4xx, sem token)", verifyFake.status >= 400 && verifyFake.status < 500 && !verifyFake.json?.token, JSON.stringify(verifyFake.json));
 
 // ---- 5. Gestão de credenciais: só do próprio usuário
 const list = await api("GET", "/api/webauthn/credentials", undefined, T);
