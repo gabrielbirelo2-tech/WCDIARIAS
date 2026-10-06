@@ -6,11 +6,13 @@
 ## 1. Primeiro acesso
 
 1. Abra o endereço do sistema no navegador.
-2. Entre com o usuário `admin` e a senha padrão `admin123`.
+2. Entre com o usuário `admin` e a senha do administrador — definida no arquivo `.env`
+   do servidor (variável `SEED_ADMIN_PASS`). **Não existe senha padrão publicada.**
 3. **No mesmo dia**, troque a senha: menu lateral → **Trocar minha senha**
    (senha atual → nova com mínimo 6 caracteres → confirmação).
 
-> ⚠️ **A senha padrão é pública neste guia — troque-a antes de qualquer outra coisa.**
+> ⚠️ **Quem tiver a senha do administrador controla todo o sistema — guarde-a em segredo
+> e troque-a logo após o primeiro acesso.**
 
 **Tela "Bem-vindo" (usuário lembrado):** após o primeiro login, ao sair aparece
 "Olá, [nome]". Ela lembra **quem** você é, **nunca a senha** — para entrar, a senha é

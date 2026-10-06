@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import { useAuth } from "@/contexts/auth/AuthContext";
 import { useTheme } from "@/contexts/theme/ThemeContext";
 import { Logo } from "@/components/branding/Logo";
-import { Lock, User as UserIcon, ShieldAlert, ArrowRight, Sun, Moon, Sparkles, UserRound, ChevronLeft } from "lucide-react";
+import { Lock, User as UserIcon, ShieldAlert, ArrowRight, Sun, Moon, Sparkles, UserRound, ChevronLeft, Fingerprint } from "lucide-react";
 import { toast } from "sonner";
 import { DEFAULT_USERS } from "@/types";
+import { biometriaSuportada } from "@/lib/webauthn";
 
 /** Primeira letra do nome (ou do e-mail) para o avatar do usuário lembrado. */
 function avatarLetter(name: string): string {
@@ -15,7 +16,7 @@ function avatarLetter(name: string): string {
 }
 
 export const LoginPage: React.FC = () => {
-  const { login, rememberedUser, forgetRememberedUser } = useAuth();
+  const { login, loginBiometric, rememberedUser, forgetRememberedUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [mode, setMode] = useState<"remembered" | "form">(rememberedUser ? "remembered" : "form");
   const [username, setUsername] = useState("");
@@ -23,6 +24,9 @@ export const LoginPage: React.FC = () => {
   const [rememberedPassword, setRememberedPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [bioLoading, setBioLoading] = useState(false);
+  const [bioSupported, setBioSupported] = useState(false);
+  React.useEffect(() => { void biometriaSuportada().then(setBioSupported); }, []);
 
   const doLogin = async (user: string, pass: string, onFail: () => void) => {
     setErrorMessage(null);
@@ -41,6 +45,23 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     doLogin(username, password, () => {});
+  };
+
+  const handleBiometric = async () => {
+    const user = username.trim();
+    if (!user) {
+      setErrorMessage("Digite seu usuário (e-mail) primeiro — a biometria entra na SUA conta.");
+      return;
+    }
+    setErrorMessage(null);
+    setBioLoading(true);
+    const result = await loginBiometric(user);
+    setBioLoading(false);
+    if (result.success) toast.success(result.message);
+    else {
+      setErrorMessage(result.message);
+      toast.error(result.message);
+    }
   };
 
   const handleRememberedSubmit = (e: React.FormEvent) => {
@@ -138,6 +159,13 @@ export const LoginPage: React.FC = () => {
                 <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Usuário / Identificação</label><div className="relative"><UserIcon className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" /><input type="text" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="admin ou seu Gmail cadastrado" className="w-full pl-9 pr-3 py-3 rounded-xl border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none" /></div></div>
                 <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Senha de acesso</label><div className="relative"><Lock className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" /><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full pl-9 pr-3 py-3 rounded-xl border border-input bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none" /></div></div>
                 <button type="submit" disabled={loading} className="w-full py-3 px-4 rounded-xl bg-[#169b43] hover:bg-[#137d36] text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#169b43]/20 disabled:opacity-50">{loading ? <span>Autenticando...</span> : <><span>Entrar no Sistema</span><ArrowRight className="w-4 h-4" /></>}</button>
+                {bioSupported && (
+                  <button type="button" onClick={handleBiometric} disabled={bioLoading || loading} className="w-full py-3 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-sm font-bold text-foreground border border-border transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+                    <Fingerprint className="w-[18px] h-[18px] text-[#169b43]" />
+                    <span>{bioLoading ? "Aguardando biometria..." : "Entrar com digital / Face ID"}</span>
+                  </button>
+                )}
+                {bioSupported && <p className="text-[11px] text-muted-foreground text-center leading-relaxed">A biometria entra na conta do usuário digitado acima — ela precisa ter sido vinculada a esse login em <b>Minha biometria</b>.</p>}
               </form>
 
               {rememberedUser && (

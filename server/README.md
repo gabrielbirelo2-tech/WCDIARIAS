@@ -43,8 +43,9 @@ server/src/
 ```bash
 cd server
 pnpm install
-PGHOST=localhost PGDATABASE=wcdiarias PGUSER=wcdiarias PGPASSWORD=wcdiarias \
-SEED_ADMIN_PASS=admin123 npx tsx src/db/migrate.ts
+# Segredos vêm do .env da raiz do projeto (nunca versionado):
+#   PGHOST, PGDATABASE, PGUSER, PGPASSWORD, SEED_ADMIN_PASS
+npx tsx src/db/migrate.ts
 ```
 
 3. Suba a API:
@@ -81,7 +82,7 @@ a API compartilham o mesmo domínio — sem CORS em produção.
 | `AUTH_SECRET` | ✅ | Segredo HMAC das sessões (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
 | `POSTGRES_PASSWORD` | ✅ | Senha do banco no container |
 | `CORS_ORIGINS` | — | Origens liberadas (padrão: `*`; em produção, liste a URL do site) |
-| `SEED_ADMIN_USER` / `SEED_ADMIN_PASS` | — | Credenciais do admin inicial (padrão: `admin` / `admin123`) — **troque após o primeiro acesso** |
+| `SEED_ADMIN_USER` / `SEED_ADMIN_PASS` | ✅ | Credenciais do admin inicial — **defina no `.env`; não existe senha padrão no código** — troque após o primeiro acesso |
 
 ## Notas de segurança
 

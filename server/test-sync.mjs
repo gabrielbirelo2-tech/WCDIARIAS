@@ -1,5 +1,11 @@
 // Teste da sincronização total: push em lote → pull → verifica → exclusão
+// SEGURANÇA: senha do admin vem do ambiente (TEST_ADMIN_PASS/SEED_ADMIN_PASS).
 const BASE = "http://localhost:8082";
+const ADMIN_PASS = process.env.TEST_ADMIN_PASS || process.env.SEED_ADMIN_PASS || "";
+if (!ADMIN_PASS) {
+  console.error("Defina TEST_ADMIN_PASS (ou SEED_ADMIN_PASS) com a senha real do admin para rodar este teste.");
+  process.exit(1);
+}
 let pass = 0, fail = 0;
 const check = (n, c, e = "") => { if (c) { pass++; console.log(`  PASS ${n}`); } else { fail++; console.log(`  FAIL ${n} ${e}`); } };
 async function api(method, path, body, token) {
@@ -11,7 +17,7 @@ async function api(method, path, body, token) {
   return { status: r.status, json: await r.json().catch(() => null) };
 }
 
-const login = await api("POST", "/api/auth/login", { username: "admin", pass: "admin123" });
+const login = await api("POST", "/api/auth/login", { username: "admin", pass: ADMIN_PASS });
 check("login admin", login.status === 200);
 const T = login.json.token;
 const RUN = Date.now().toString(36);

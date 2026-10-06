@@ -8,7 +8,7 @@ services:
     environment:
       POSTGRES_DB: wcdiarias
       POSTGRES_USER: wcdiarias
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wcdiarias}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -32,11 +32,14 @@ services:
       PGPORT: 5432
       PGDATABASE: wcdiarias
       PGUSER: wcdiarias
-      PGPASSWORD: ${POSTGRES_PASSWORD:-wcdiarias}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
       AUTH_SECRET: ${AUTH_SECRET:?Defina AUTH_SECRET no .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       SEED_ADMIN_USER: ${SEED_ADMIN_USER:-admin}
-      SEED_ADMIN_PASS: ${SEED_ADMIN_PASS:-admin123}
+      SEED_ADMIN_PASS: ${SEED_ADMIN_PASS:?Defina SEED_ADMIN_PASS no .env}
+      # Biometria (WebAuthn): na VPS, RP_ID = domínio do site e WEBAUTHN_ORIGINS = URL completa
+      RP_ID: ${RP_ID:-localhost}
+      WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-http://localhost:5173,http://localhost:8081}
     expose:
       - "8082"
     depends_on:

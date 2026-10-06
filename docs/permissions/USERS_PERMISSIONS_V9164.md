@@ -8,4 +8,4 @@
 - Trabalhadores, planejamento, pagamentos e configurações verificam ações granulares.
 - Senhas não são exibidas na lista.
 - O último administrador ativo não pode ser removido/rebaixado e o próprio usuário não pode se desativar.
-- Login demo: `admin` / `admin123`.
+- Login demo: `admin` (senha definida no `.env` do servidor — sem padrão publicada).

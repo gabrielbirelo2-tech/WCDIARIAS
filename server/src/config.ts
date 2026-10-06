@@ -36,4 +36,12 @@ export const config = {
     // Origens permitidas para o navegador; em dev, Vite roda em 5173.
     origins: (process.env.CORS_ORIGINS || "*").split(",").map((s) => s.trim()).filter(Boolean),
   },
+  // WebAuthn (biometria): rpID = domínio que serve o site; origens = onde as
+  // credenciais são válidas. Em dev: localhost:5173 (Vite com proxy /api).
+  webauthn: {
+    rpId: process.env.RP_ID || "localhost",
+    rpName: "WC Diárias",
+    origins: (process.env.WEBAUTHN_ORIGINS || "http://localhost:5173,http://localhost:8081,https://wcdiarias.joaobirelo.com")
+      .split(",").map((s) => s.trim()).filter(Boolean),
+  },
 } as const;

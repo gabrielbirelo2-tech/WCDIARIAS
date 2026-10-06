@@ -120,12 +120,30 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   type       TEXT NOT NULL DEFAULT 'info' CHECK (type IN ('info','success','warning','danger'))
 );
 CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp DESC);
+
+-- Credenciais biométricas (WebAuthn/passkeys): digital e Face ID por usuário.
+CREATE TABLE IF NOT EXISTS webauthn_credentials (
+  id          TEXT PRIMARY KEY,        -- credential ID em base64url
+  username    TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  public_key  TEXT NOT NULL,           -- chave pública em base64
+  counter     BIGINT NOT NULL DEFAULT 0,
+  transports  TEXT,                    -- ex.: internal,hybrid
+  device      TEXT,                    -- apelido do aparelho
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_webauthn_username ON webauthn_credentials(username);
 `;
 
 async function seedAdmin() {
   const { hashPassword } = await import("../lib/security.js");
   const username = (process.env.SEED_ADMIN_USER || "admin").toLowerCase();
-  const password = process.env.SEED_ADMIN_PASS || "admin123";
+  // Sem senha padrão no código: se SEED_ADMIN_PASS não vier do .env, o admin
+  // inicial NÃO é criado (nunca existe conta com senha conhecida/publicada).
+  const password = process.env.SEED_ADMIN_PASS || "";
+  if (!password) {
+    console.warn("[migrate] SEED_ADMIN_PASS ausente no .env — admin inicial NÃO criado.");
+    return;
+  }
   const existing = await pool.query("SELECT 1 FROM users WHERE username = $1", [username]);
   if (existing.rowCount === 0) {
     await pool.query(

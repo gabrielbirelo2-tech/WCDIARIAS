@@ -10,6 +10,7 @@ import {
 } from "@/lib/security";
 import { toast } from "sonner";
 import { apiFetch, setApiToken, serverHealth, ApiError } from "@/lib/api";
+import { loginComBiometria } from "@/lib/webauthn";
 
 /** Minutos de inatividade antes do logout automático (sessões ficam abertas em PCs compartilhados). */
 export const INACTIVITY_TIMEOUT_MIN = 30;
@@ -21,6 +22,8 @@ interface AuthContextType {
   isAuthenticated: boolean;
   rememberedUser: User | null;
   login: (username: string, pass: string) => Promise<{ success: boolean; message: string }>;
+  /** Entrada por digital/Face ID (WebAuthn) — vinculada ao login do usuário. */
+  loginBiometric: (username: string) => Promise<{ success: boolean; message: string }>;
   logout: () => void;
   /** Limpa o usuário lembrado (botão "Trocar de usuário"). */
   forgetRememberedUser: () => void;
@@ -261,6 +264,41 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setUser(null);
   };
 
+  /**
+   * Login por biometria (digital/Face ID): o aparelho prova QUEM está entrando
+   * e o servidor central entrega a sessão do usuário vinculado — igual ao login
+   * por senha, inclusive na auditoria.
+   */
+  const loginBiometric = async (username: string): Promise<{ success: boolean; message: string }> => {
+    const cleanUser = username.trim().toLowerCase();
+    if (!cleanUser) return { success: false, message: "Informe o usuário (e-mail) para usar a biometria." };
+    if (!(await serverHealth())) return { success: false, message: "Sem conexão com o servidor central — use a senha para entrar." };
+    try {
+      const res = await loginComBiometria(cleanUser);
+      const authenticated = res as { token: string; user: User };
+      setApiToken(authenticated.token);
+      const serverEntry: UserCredential = {
+        user: {
+          ...authenticated.user,
+          permissions: rolePermissions(authenticated.user.role, authenticated.user.permissions && authenticated.user.permissions.length ? authenticated.user.permissions : undefined),
+          active: authenticated.user.active !== false,
+        },
+        pass: "server-managed",
+      };
+      setUsers((prev) => [...prev.filter((u) => u.user.username.toLowerCase() !== cleanUser), serverEntry]);
+      const activeUser = { ...serverEntry.user, active: true };
+      setUser(activeUser);
+      setRememberedUser(serverEntry.user);
+      addAuditLog(activeUser, "Login Efetuado", `${activeUser.name} iniciou sessão com biometria (servidor central), perfil ${activeUser.role.toUpperCase()}.`, "success");
+      return { success: true, message: `Bem-vindo(a), ${activeUser.name}!` };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 429) return { success: false, message: e.message };
+      if (e instanceof ApiError && e.status === 404) return { success: false, message: "Nenhuma biometria vinculada a este usuário. Entre com a senha e cadastre em 'Minha biometria'." };
+      const msg = e instanceof Error ? e.message : "Falha no login biométrico.";
+      return { success: false, message: msg };
+    }
+  };
+
   const forgetRememberedUser = () => setRememberedUser(null);
 
   /**
@@ -407,7 +445,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const role = user?.role || null;
   const isAuthenticated = !!user;
   const value = useMemo(() => ({
-    user, role, isAuthenticated, rememberedUser, login, logout, forgetRememberedUser, autoLogout, changeOwnPassword, can, users, addUser, updateUser, toggleUser,
+    user, role, isAuthenticated, rememberedUser, login, loginBiometric, logout, forgetRememberedUser, autoLogout, changeOwnPassword, can, users, addUser, updateUser, toggleUser,
     canManageUsers: can("users:view") || can("users:create") || can("users:edit") || can("users:delete") || can("users:approve") || can("users:export"), canConfirmDaily: can("diaries:approve"), canEditCorrections: can("corrections:edit"), canDeleteDaily: can("diaries:delete")
   }), [user, role, isAuthenticated, rememberedUser, users, autoLogout]);
 

@@ -3,11 +3,13 @@ import assert from "assert";
 console.log("=== INICIANDO SUÍTE DE TESTES OBRIGATÓRIOS WC DIÁRIAS V9.16 ===");
 
 // 1. Teste de Autenticação e Perfis
+// SEGURANÇA: nenhum teste carrega senha real — os valores abaixo são máscaras
+// usadas só dentro desta suíte (não existem no sistema).
 const DEFAULT_USERS = {
-  admin: { pass: "admin123", role: "admin" },
-  gerente: { pass: "gerente123", role: "gerente" },
-  financeiro: { pass: "financeiro123", role: "financeiro" },
-  porteiro: { pass: "porteiro123", role: "porteiro" }
+  admin: { pass: "mascara-teste-admin", role: "admin" },
+  gerente: { pass: "mascara-teste-gerente", role: "gerente" },
+  financeiro: { pass: "mascara-teste-financeiro", role: "financeiro" },
+  porteiro: { pass: "mascara-teste-porteiro", role: "porteiro" }
 };
 
 function testLogin(username, password) {
@@ -18,10 +20,10 @@ function testLogin(username, password) {
 }
 
 // Teste 1: Login correto
-assert.strictEqual(testLogin("admin", "admin123").success, true, "Login admin deve funcionar");
-assert.strictEqual(testLogin("gerente", "gerente123").success, true, "Login gerente deve funcionar");
-assert.strictEqual(testLogin("financeiro", "financeiro123").success, true, "Login financeiro deve funcionar");
-assert.strictEqual(testLogin("porteiro", "porteiro123").success, true, "Login porteiro deve funcionar");
+assert.strictEqual(testLogin("admin", "mascara-teste-admin").success, true, "Login admin deve funcionar");
+assert.strictEqual(testLogin("gerente", "mascara-teste-gerente").success, true, "Login gerente deve funcionar");
+assert.strictEqual(testLogin("financeiro", "mascara-teste-financeiro").success, true, "Login financeiro deve funcionar");
+assert.strictEqual(testLogin("porteiro", "mascara-teste-porteiro").success, true, "Login porteiro deve funcionar");
 console.log("✔ Teste 1 (Login correto) aprovado.");
 
 // Teste 2: Login inválido

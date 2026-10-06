@@ -5,8 +5,10 @@ import { ROLE_LABELS } from "@/types";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { useTheme } from "@/contexts/theme/ThemeContext";
 import { Logo } from "@/components/branding/Logo";
-import { LayoutDashboard, CalendarCheck, Wrench, ShieldCheck, History, LogOut, Sun, Moon, Menu, X, Bell, ChevronDown, CircleHelp, DoorOpen, Eye, ClipboardList, CalendarDays, Users, Clock3, LockKeyhole, Wallet, FileBarChart, Monitor, Settings2, Sparkles } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, Wrench, ShieldCheck, History, LogOut, Sun, Moon, Menu, X, Bell, ChevronDown, CircleHelp, DoorOpen, Eye, ClipboardList, CalendarDays, Users, Clock3, LockKeyhole, Wallet, FileBarChart, Monitor, Settings2, Sparkles, Fingerprint, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api";
+import { cadastrarBiometria, biometriaSuportada, deviceName } from "@/lib/webauthn";
 
 interface LayoutProps { children: React.ReactNode; }
 
@@ -108,6 +110,44 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
     else toast.error(result.message);
   };
 
+  // Minha biometria (digital/Face ID) — vinculada ao login do próprio usuário.
+  interface BioCred { id: string; device: string; transports: string; createdAt: string }
+  const [bioOpen, setBioOpen] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioSupported, setBioSupported] = useState(false);
+  const [bioCreds, setBioCreds] = useState<BioCred[]>([]);
+
+  const refreshBioCreds = async () => {
+    try {
+      const r = await apiFetch<{ credentials: BioCred[] }>("GET", "/api/webauthn/credentials");
+      setBioCreds(r.credentials || []);
+    } catch { setBioCreds([]); }
+  };
+
+  const openBioDialog = async () => {
+    setBioSupported(await biometriaSuportada());
+    await refreshBioCreds();
+    setBioOpen(true);
+  };
+
+  const registerBio = async () => {
+    setBioBusy(true);
+    const result = await cadastrarBiometria();
+    setBioBusy(false);
+    if (result.ok) { toast.success(result.message); await refreshBioCreds(); }
+    else toast.error(result.message);
+  };
+
+  const removeBio = async (id: string) => {
+    try {
+      await apiFetch("DELETE", `/api/webauthn/credentials/${encodeURIComponent(id)}`);
+      toast.success("Biometria removida deste login.");
+      await refreshBioCreds();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao remover.");
+    }
+  };
+
   return (
     <div className="dashboard-shell min-h-screen flex flex-col md:flex-row text-foreground">
       <aside className="sidebar-panel hidden md:flex flex-col w-[256px] shrink-0 text-sidebar-foreground select-none h-screen sticky top-0">
@@ -140,6 +180,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         <div className="px-4 pb-5 space-y-1">
           <div className="border-t border-white/10 pt-4 mb-2" />
           <button onClick={openPwdDialog} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><LockKeyhole className="w-[18px] h-[18px]" /><span>Trocar minha senha</span></button>
+          <button onClick={() => void openBioDialog()} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><Fingerprint className="w-[18px] h-[18px]" /><span>Minha biometria</span></button>
           <button onClick={() => toast.info("Central de ajuda disponível para os administradores da operação.")} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><CircleHelp className="w-[18px] h-[18px]" /><span>Central de Ajuda</span></button>
           <button onClick={toggleTheme} className="nav-link w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold"><span className="w-[18px] flex justify-center">{theme === "dark" ? <Moon className="w-4 h-4 text-[#a7e8b5]" /> : <Sun className="w-4 h-4 text-[#ffe29a]" />}</span><span>Tema {theme === "dark" ? "Escuro" : "Claro"}</span></button>
           <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-3 text-sm font-semibold rounded-xl text-[#ffb1b1] hover:bg-white/10 transition-colors"><LogOut className="w-[18px] h-[18px]" /><span>Sair do sistema</span></button>
@@ -165,6 +206,41 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
         <main className="content-canvas flex-1 p-4 sm:p-6 lg:p-8"><div className="page-content max-w-[1400px] w-full mx-auto">{children}</div></main>
       </div>
+
+      <ConfirmDialog
+        open={bioOpen}
+        onOpenChange={setBioOpen}
+        title="Minha biometria (digital / Face ID)"
+        description="Vincule a biometria deste aparelho ao seu login — funciona em iPhone, Android e computadores com leitor."
+        confirmLabel={bioSupported ? "Vincular neste aparelho" : "Aparelho sem biometria"}
+        cancelLabel="Fechar"
+        variant="default"
+        onConfirm={registerBio}
+      >
+        <div className="space-y-3 pt-2">
+          {!bioSupported && (
+            <p className="text-sm text-muted-foreground">Este aparelho/navegador não oferece biometria (precisa de HTTPS e leitor de digital/Face ID). Em celulares use o Chrome (Android) ou o Safari (iPhone).</p>
+          )}
+          <div className="space-y-2">
+            {bioCreds.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhuma biometria vinculada ainda. Toque em <b>"Vincular neste aparelho"</b> e siga o pedido de digital/Face ID.</p>
+            ) : (
+              bioCreds.map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border bg-background">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold truncate"><Fingerprint className="w-4 h-4 inline mr-1 text-[#169b43]" />{c.device}</p>
+                    <p className="text-[11px] text-muted-foreground">Vinculada em {new Date(c.createdAt).toLocaleDateString("pt-BR")}</p>
+                  </div>
+                  <button type="button" onClick={() => void removeBio(c.id)} className="shrink-0 p-2 rounded-lg text-destructive hover:bg-destructive/10" aria-label={`Remover biometria de ${c.device}`}>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+          <p className="text-[11px] text-muted-foreground leading-relaxed">Após vincular, o botão <b>"Entrar com digital / Face ID"</b> aparece na tela de login deste aparelho. Sua senha continua válida — a biometria é um atalho seguro do SEU login. Aparelho atual: <b>{deviceName()}</b>.</p>
+        </div>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={pwdOpen}

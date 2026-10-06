@@ -180,8 +180,14 @@ export interface ActivityLog {
   type: ActivityLogType;
 }
 
+/**
+ * Usuário administrador exibido em instalações 100% offline (sem servidor central).
+ * SEGURANÇA: não existe senha fixa no código — `pass: ""` é um marcador que NUNCA
+ * autentica (nenhuma senha bate com ele). O admin real nasce do .env do servidor
+ * (SEED_ADMIN_USER/SEED_ADMIN_PASS) ou é redefinido em Usuários & Permissões.
+ */
 export const DEFAULT_USERS: Record<string, UserCredential> = {
-  admin: { pass: "admin123", user: { username: "admin", name: "Administrador", role: "admin", unit: "Unidade Principal", permissions: DEFAULT_ROLE_PERMISSIONS.admin, active: true } },
+  admin: { pass: "", user: { username: "admin", name: "Administrador", role: "admin", unit: "Unidade Principal", permissions: DEFAULT_ROLE_PERMISSIONS.admin, active: true } },
 };
 
 import { toast } from "sonner";

@@ -6,7 +6,7 @@
 
 # PROMPT:
 
-Você é um designer instrutor corporativo. Crie uma **apresentação completa em slides (16:9, 75–90 slides)** que funcione como **MANUAL VISUAL DEFINITIVO + TREINAMENTO PASSO A PASSO** do sistema descrito abaixo. O aluno nunca viu o sistema e, ao terminar os slides, deve saber operar 100% dele: cada tela, cada botão, cada campo, cada mensagem de erro, cada regra.
+Você é um designer instrutor corporativo. Crie uma **apresentação completa em slides (16:9, 15–20 slides)** que funcione como **MANUAL VISUAL DEFINITIVO + TREINAMENTO PASSO A PASSO** do sistema descrito abaixo. O aluno nunca viu o sistema e, ao terminar os slides, deve saber operar 100% dele: cada tela, cada botão, cada campo, cada mensagem de erro, cada regra.
 
 ## PARTE 1 — MISSÃO E REGRAS ABSOLUTAS
 
@@ -67,7 +67,7 @@ Permissões granulares por módulo × ação: **Visualizar, Cadastrar, Editar, E
 **Fluxo:** abrir o site → digitar usuário → digitar senha → botão **"Entrar no Sistema"** → toast "Bem-vindo(a), [nome]!" → dashboard do perfil.
 **"Continuar como [nome]":** a tela lembra o último usuário logado; ao clicar, pede **somente a senha** — sempre obrigatória. Botão **"Trocar de usuário"** volta ao formulário completo.
 **Botão "Preencher usuário Administrador":** preenche APENAS o usuário "admin"; a senha nunca é automática.
-**Credencial inicial (USO INTERNO — trocar no 1º acesso):** usuário **admin**, senha **admin123**.
+**Credencial inicial (USO INTERNO — trocar no 1º acesso):** usuário **admin**; senha definida apenas no `.env` do servidor (`SEED_ADMIN_PASS`) — nunca publicada em documento.
 **Erros literais:** "Preencha o usuário e a senha para continuar." · "Usuário não encontrado no sistema WC Diárias." · "Senha incorreta. Verifique suas credenciais e tente novamente." · "Este usuário está desativado. Procure um administrador." · "Muitas tentativas de acesso. Aguarde X minuto(s) e tente novamente."
 **Esqueceu a senha:** não há recuperação automática — outro administrador redefine em Usuários & Permissões (Editar permissões → campo senha), ou o próprio usuário troca após logar.
 **Sair:** botão "Sair" na lateral; em PC compartilhado, SEMPRE sair (sessão também cai sozinha após 30 min sem uso).

@@ -1,6 +1,13 @@
 // Teste end-to-end da API WC Diárias — cobre o fluxo real da equipe.
+// SEGURANÇA: a senha do admin NÃO fica no código; vem do .env (TEST_ADMIN_PASS)
+// ou da variável de ambiente da sessão. Sem ela, o teste aborta no login.
 const RUN = Date.now().toString(36); // torna o teste re-executável
 const BASE = "http://localhost:8082";
+const ADMIN_PASS = process.env.TEST_ADMIN_PASS || process.env.SEED_ADMIN_PASS || "";
+if (!ADMIN_PASS) {
+  console.error("Defina TEST_ADMIN_PASS (ou SEED_ADMIN_PASS) com a senha real do admin para rodar este teste.");
+  process.exit(1);
+}
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
   if (cond) { pass++; console.log(`  PASS ${name}`); }
@@ -26,20 +33,20 @@ check("health responde", h.status === 200 && h.json?.ok === true);
 console.log("\n== 2. Login do administrador ==");
 const bad = await api("POST", "/api/auth/login", { username: "admin", pass: "errada" });
 check("senha errada é rejeitada (401)", bad.status === 401);
-const admin = await api("POST", "/api/auth/login", { username: "admin", pass: "admin123" });
+const admin = await api("POST", "/api/auth/login", { username: "admin", pass: ADMIN_PASS });
 check("login admin OK", admin.status === 200 && !!admin.json?.token, JSON.stringify(admin.json));
 const adminToken = admin.json?.token;
 
 // 3. Cadastrar porteiro (o cenário do usuário!)
 console.log("\n== 3. Cadastro de porteiro pelo admin ==");
 const novoPorteiro = await api("POST", "/api/users", {
-  username: `porteiro_${RUN}`, name: "João Porteiro", role: "porteiro", unit: "Unidade Principal", password: "porta456",
+  username: `porteiro_${RUN}`, name: "João Porteiro", role: "porteiro", unit: "Unidade Principal", password: `porta-${RUN}`,
 }, adminToken);
 check("porteiro criado (201)", novoPorteiro.status === 201, JSON.stringify(novoPorteiro.json));
 
 // 4. Login do porteiro (como se fosse no celular dele)
 console.log("\n== 4. Login do porteiro em outro dispositivo ==");
-const porteiro = await api("POST", "/api/auth/login", { username: `porteiro_${RUN}`, pass: "porta456" });
+const porteiro = await api("POST", "/api/auth/login", { username: `porteiro_${RUN}`, pass: `porta-${RUN}` });
 check("login porteiro OK — usuário ENCONTRADO", porteiro.status === 200 && porteiro.json?.user?.role === "porteiro", JSON.stringify(porteiro.json));
 const portToken = porteiro.json?.token;
 const me = await api("GET", "/api/auth/me", null, portToken);

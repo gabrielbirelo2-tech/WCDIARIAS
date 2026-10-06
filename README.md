@@ -36,7 +36,7 @@ pnpm qa             # testes QA (tests/qa)
 pnpm build:netlify  # build de produção para o Netlify (dist/public)
 ```
 
-Login padrão: usuário `admin`, senha `admin123` (troque a senha após a entrega).
+Login do administrador: definido no `.env` do servidor (`SEED_ADMIN_PASS`) — não existe senha padrão publicada. Troque-a após o primeiro acesso.
 
 ## Release (pacote para deploy manual)
 
