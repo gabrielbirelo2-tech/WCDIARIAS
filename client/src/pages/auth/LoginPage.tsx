@@ -64,6 +64,21 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  // Biometria no passo do usuário lembrado: a conta já é conhecida,
+  // basta provar quem é com digital/Face ID — sem digitar senha.
+  const handleBiometricRemembered = async () => {
+    if (!rememberedUser) return;
+    setErrorMessage(null);
+    setBioLoading(true);
+    const result = await loginBiometric(rememberedUser.username);
+    setBioLoading(false);
+    if (result.success) toast.success(result.message);
+    else {
+      setErrorMessage(result.message);
+      toast.error(result.message);
+    }
+  };
+
   const handleRememberedSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!rememberedUser) return;
@@ -149,6 +164,15 @@ export const LoginPage: React.FC = () => {
                   {loading ? <span>Autenticando...</span> : <><span>Entrar</span><ArrowRight className="w-4 h-4" /></>}
                 </button>
               </form>
+              {bioSupported && (
+                <>
+                  <button type="button" onClick={handleBiometricRemembered} disabled={bioLoading || loading} className="w-full py-3 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-sm font-bold text-foreground border border-border transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+                    <Fingerprint className="w-[18px] h-[18px] text-[#169b43]" />
+                    <span>{bioLoading ? "Aguardando biometria..." : "Entrar com digital / Face ID"}</span>
+                  </button>
+                  <p className="text-[11px] text-muted-foreground text-center leading-relaxed">Use a biometria vinculada a esta conta neste aparelho.</p>
+                </>
+              )}
               <button type="button" onClick={() => { forgetRememberedUser(); switchUser(); }} className="w-full py-3 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-sm font-bold text-foreground border border-border transition-colors flex items-center justify-center gap-2">
                 <ChevronLeft className="w-4 h-4" /><span>Trocar de usuário</span>
               </button>
