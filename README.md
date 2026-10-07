@@ -44,6 +44,13 @@ Login do administrador: definido no `.env` do servidor (`SEED_ADMIN_PASS`) — n
 pnpm release V9.16.14   # gera WC_Diarias_V9.16.14_NETLIFY.zip na raiz
 ```
 
+## Deploy na VPS (servidor próprio)
+
+Guia passo a passo, em linguagem simples, para colocar o sistema completo
+(site + servidor + banco) em uma VPS com Docker:
+
+[docs/deploy/VPS_DEPLOY.md](docs/deploy/VPS_DEPLOY.md).
+
 ## Deploy automático (Netlify + GitHub)
 
 O repositório já está configurado para deploy contínuo via `netlify.toml`:
