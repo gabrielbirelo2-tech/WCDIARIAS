@@ -10,7 +10,7 @@ import {
 } from "@/lib/security";
 import { toast } from "sonner";
 import { apiFetch, setApiToken, serverHealth, ApiError } from "@/lib/api";
-import { loginComBiometria } from "@/lib/webauthn";
+import { loginComBiometria, verificarBiometriaLocal } from "@/lib/webauthn";
 
 /** Minutos de inatividade antes do logout automático (sessões ficam abertas em PCs compartilhados). */
 export const INACTIVITY_TIMEOUT_MIN = 30;
@@ -272,7 +272,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const loginBiometric = async (username: string): Promise<{ success: boolean; message: string }> => {
     const cleanUser = username.trim().toLowerCase();
     if (!cleanUser) return { success: false, message: "Informe o usuário (e-mail) para usar a biometria." };
-    if (!(await serverHealth())) return { success: false, message: "Sem conexão com o servidor central — use a senha para entrar." };
+    // Sem servidor central (ex.: site no Netlify): modo local — o aparelho
+    // prova quem está entrando e a sessão usa o cadastro salvo NESTE aparelho.
+    if (!(await serverHealth())) {
+      try {
+        await verificarBiometriaLocal(cleanUser);
+      } catch (e) {
+        return { success: false, message: e instanceof Error ? e.message : "Falha na biometria local." };
+      }
+      const entry = users.find((u) => u.user.username.toLowerCase() === cleanUser);
+      if (!entry || entry.user.active === false) return { success: false, message: "Este usuário não está cadastrado neste aparelho. Entre com a senha para entrar." };
+      const activeUser = { ...entry.user, permissions: rolePermissions(entry.user.role, entry.user.permissions), active: true };
+      setUser(activeUser);
+      setRememberedUser(entry.user);
+      addAuditLog(activeUser, "Login Efetuado", `${activeUser.name} iniciou sessão com biometria deste aparelho, perfil ${activeUser.role.toUpperCase()}.`, "success");
+      return { success: true, message: `Bem-vindo(a), ${activeUser.name}!` };
+    }
     try {
       const res = await loginComBiometria(cleanUser);
       const authenticated = res as { token: string; user: User };

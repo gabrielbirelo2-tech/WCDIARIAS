@@ -70,6 +70,10 @@ export async function apiFetch<T>(method: string, path: string, body?: unknown, 
     });
     const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
     if (!res.ok) throw new ApiError(res.status, data?.error || `Erro ${res.status} no servidor central.`);
+    // O site estático (ex.: Netlify) responde HTML com status 200 em /api/*.
+    // Sem este guarda, o app achava que o servidor respondeu e recebia "nulo"
+    // no lugar dos dados — era a causa do "aparelho recusou" no celular.
+    if (!data) throw new ApiError(502, "Este endereço é só o site — o servidor central não está acessível aqui.");
     return data as T;
   } finally {
     clearTimeout(timer);
@@ -85,7 +89,19 @@ export async function serverHealth(): Promise<boolean> {
     const timer = setTimeout(() => controller.abort(), 2500);
     const res = await fetch(buildApiUrl("/health"), { signal: controller.signal });
     clearTimeout(timer);
-    lastProbe = { at: Date.now(), up: res.ok };
+    // Só considera o servidor "no ar" se ele responder o JSON DELE — o redirect
+    // do site estático devolve HTML com 200 e enganava esta checagem.
+    const contentType = String(res.headers.get("content-type") || "");
+    let up = false;
+    if (res.ok && contentType.includes("application/json")) {
+      try {
+        const body = (await res.json()) as { service?: string } | null;
+        up = !!body && body.service === "wc-diarias-server";
+      } catch {
+        up = false;
+      }
+    }
+    lastProbe = { at: Date.now(), up };
   } catch {
     lastProbe = { at: Date.now(), up: false };
   }

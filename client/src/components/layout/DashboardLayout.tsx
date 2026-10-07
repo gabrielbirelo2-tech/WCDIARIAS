@@ -7,8 +7,8 @@ import { useTheme } from "@/contexts/theme/ThemeContext";
 import { Logo } from "@/components/branding/Logo";
 import { LayoutDashboard, CalendarCheck, Wrench, ShieldCheck, History, LogOut, Sun, Moon, Menu, X, Bell, ChevronDown, CircleHelp, DoorOpen, Eye, ClipboardList, CalendarDays, Users, Clock3, LockKeyhole, Wallet, FileBarChart, Monitor, Settings2, Sparkles, Fingerprint, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { apiFetch } from "@/lib/api";
-import { cadastrarBiometria, biometriaSuportada, deviceName } from "@/lib/webauthn";
+import { apiFetch, serverHealth } from "@/lib/api";
+import { cadastrarBiometria, biometriaSuportada, biometriaLocalDoUsuario, removerBiometriaLocal, deviceName } from "@/lib/webauthn";
 
 interface LayoutProps { children: React.ReactNode; }
 
@@ -111,17 +111,26 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
   };
 
   // Minha biometria (digital/Face ID) — vinculada ao login do próprio usuário.
+  // Funciona com o servidor central OU no modo local (site sem servidor).
   interface BioCred { id: string; device: string; transports: string; createdAt: string }
   const [bioOpen, setBioOpen] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
   const [bioSupported, setBioSupported] = useState(false);
+  const [bioLocal, setBioLocal] = useState(false);
   const [bioCreds, setBioCreds] = useState<BioCred[]>([]);
 
   const refreshBioCreds = async () => {
     try {
-      const r = await apiFetch<{ credentials: BioCred[] }>("GET", "/api/webauthn/credentials");
-      setBioCreds(r.credentials || []);
-    } catch { setBioCreds([]); }
+      if (await serverHealth()) {
+        const r = await apiFetch<{ credentials: BioCred[] }>("GET", "/api/webauthn/credentials");
+        setBioLocal(false);
+        setBioCreds(r.credentials || []);
+        return;
+      }
+    } catch { /* segue no modo local */ }
+    const local = user?.username ? biometriaLocalDoUsuario(user.username) : null;
+    setBioLocal(true);
+    setBioCreds(local ? [{ id: "local", device: `${local.device} · este aparelho`, transports: "plataforma", createdAt: local.createdAt }] : []);
   };
 
   const openBioDialog = async () => {
@@ -132,7 +141,7 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const registerBio = async () => {
     setBioBusy(true);
-    const result = await cadastrarBiometria();
+    const result = await cadastrarBiometria(user?.username);
     setBioBusy(false);
     if (result.ok) { toast.success(result.message); await refreshBioCreds(); }
     else toast.error(result.message);
@@ -140,6 +149,12 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
 
   const removeBio = async (id: string) => {
     try {
+      if (bioLocal) {
+        if (user?.username) removerBiometriaLocal(user.username);
+        toast.success("Biometria removida deste login neste aparelho.");
+        await refreshBioCreds();
+        return;
+      }
       await apiFetch("DELETE", `/api/webauthn/credentials/${encodeURIComponent(id)}`);
       toast.success("Biometria removida deste login.");
       await refreshBioCreds();
@@ -190,15 +205,31 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="topbar-panel h-[78px] px-4 sm:px-7 flex items-center justify-between sticky top-0 z-40">
           <div className="md:hidden"><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-xl bg-secondary text-foreground min-h-[44px] min-w-[44px] flex items-center justify-center" aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}>{mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}</button></div>
-          <div className="hidden md:flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-[#169b43] shadow-[0_0_0_4px_rgba(22,155,67,.12)]" /><span className="text-sm font-bold">WC Diárias <span className="text-[#169b43] dark:text-[#8be5a1]">V9.17 FINAL</span></span><span className="text-sm text-muted-foreground">/ Painel de controle</span></div>
+          <div className="hidden md:flex items-center gap-3"><div className="w-2 h-2 rounded-full bg-[#169b43] shadow-[0_0_0_4px_rgba(22,155,67,.12)]" /><span className="text-sm font-bold">WC Diárias <span className="text-[#169b43] dark:text-[#8be5a1]">V9.18</span></span><span className="text-sm text-muted-foreground">/ Painel de controle</span></div>
           <div className="md:hidden"><Logo size="sm" /></div>
           <div className="flex items-center gap-3"><div className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-secondary border border-border text-xs font-semibold text-muted-foreground">{user?.unit}</div><button onClick={() => toast.info("Você não possui novas notificações.")} className="w-10 h-10 rounded-[13px] bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"><Bell className="w-[18px] h-[18px]" /></button><div className="hidden sm:flex items-center gap-2 text-sm font-bold"><div className="w-8 h-8 rounded-full bg-[#dff6e5] text-[#137336] flex items-center justify-center">{user?.name.charAt(0)}</div><span>{user?.name.split(" ")[0]}</span></div></div>
         </header>
 
         {mobileMenuOpen && (
         <div style={{ zIndex: MOBILE_MENU_Z }} className="md:hidden fixed inset-x-0 bottom-0 top-[78px] bg-[#08241a] text-white flex flex-col animate-in slide-in-from-top-2 fade-in pb-safe">
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sidebar-nav-scroll sidebar-scroll-custom p-4 space-y-1">{navigation.map((item) => item.allowed && <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[48px]  === item.href ? "bg-[#169b43]" : "hover:bg-white/10"}`}><item.icon className="w-4 h-4" /><span>{item.name}</span></Link>)}</div>
-          <div className="shrink-0 border-t border-white/10 bg-[#061a12] px-4 pt-2" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-1" style={{ WebkitOverflowScrolling: "touch" }}>
+            <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[.16em] text-white/35">Navegação principal</div>
+            {navigation.map((item) => {
+              if (!item.allowed) return null;
+              const active = location === item.href;
+              const Icon = item.icon;
+              return (
+                <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[48px] transition-colors ${active ? "bg-[#169b43]" : "hover:bg-white/10 active:bg-white/10"}`}>
+                  <Icon className="w-[18px] h-[18px]" /><span>{item.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+          <div className="shrink-0 border-t border-white/10 bg-[#061a12] px-4 pt-2 space-y-1" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+            <button onClick={() => { setMobileMenuOpen(false); openPwdDialog(); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[48px] hover:bg-white/10 active:bg-white/10 transition-colors"><LockKeyhole className="w-[18px] h-[18px]" /><span>Trocar minha senha</span></button>
+            <button onClick={() => { setMobileMenuOpen(false); void openBioDialog(); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[48px] hover:bg-white/10 active:bg-white/10 transition-colors"><Fingerprint className="w-[18px] h-[18px]" /><span>Minha biometria</span></button>
+            <button onClick={() => { setMobileMenuOpen(false); toast.info("Central de ajuda disponível para os administradores da operação."); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[48px] hover:bg-white/10 active:bg-white/10 transition-colors"><CircleHelp className="w-[18px] h-[18px]" /><span>Central de Ajuda</span></button>
+            <button onClick={toggleTheme} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold min-h-[48px] hover:bg-white/10 active:bg-white/10 transition-colors"><span className="w-[18px] flex justify-center">{theme === "dark" ? <Moon className="w-4 h-4 text-[#a7e8b5]" /> : <Sun className="w-4 h-4 text-[#ffe29a]" />}</span><span>Tema {theme === "dark" ? "Escuro" : "Claro"}</span></button>
             <button onClick={handleLogout} className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#d12d35] text-white text-sm font-bold active:brightness-90" style={{ minHeight: 52 }}><LogOut className="w-5 h-5" /><span>Sair do sistema</span></button>
           </div>
         </div>

@@ -5,7 +5,7 @@
 //  - Ícones/manifest: cache-first.
 //  - Todo o resto (fonts externas etc.): rede com fallback para cache.
 // Os DADOS do sistema nunca são cacheados aqui: ficam no localStorage do app.
-const CACHE_NAME = 'wc-diarias-static-v3';
+const CACHE_NAME = 'wc-diarias-static-v4';
 const APP_SHELL = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
